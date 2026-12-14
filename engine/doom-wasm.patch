@@ -23,6 +23,244 @@ index 89ca2b4..40ea189 100644
  deh_ammo.c                      \
  deh_bexstr.c                    \
  deh_cheat.c                     \
+diff --git a/src/doom/am_map.c b/src/doom/am_map.c
+index 2ea9f62..7b7e7b5 100644
+--- a/src/doom/am_map.c
++++ b/src/doom/am_map.c
+@@ -201,7 +201,7 @@ static int 	leveljuststarted = 1; 	// kluge until AM_LevelInit() is called
+ 
+ boolean    	automapactive = false;
+ static int 	finit_width = SCREENWIDTH;
+-static int 	finit_height = SCREENHEIGHT - ST_HEIGHT;
++static int 	finit_height = SCREENHEIGHT - ST_HEIGHT * HIRES;
+ 
+ // location of window on screen
+ static int 	f_x;
+diff --git a/src/doom/d_main.c b/src/doom/d_main.c
+index 9a462e2..d9d034f 100644
+--- a/src/doom/d_main.c
++++ b/src/doom/d_main.c
+@@ -260,8 +260,8 @@ boolean D_Display(void)
+         if (automapactive)
+             y = 4;
+         else
+-            y = viewwindowy + 4;
+-        V_DrawPatchDirect(viewwindowx + (scaledviewwidth - 68) / 2, y,
++            y = viewwindowy / HIRES + 4;
++        V_DrawPatchDirect((viewwindowx + scaledviewwidth / 2) / HIRES - 34, y,
+                           W_CacheLumpName(DEH_String("M_PAUSE"), PU_CACHE));
+     }
+ 
+diff --git a/src/doom/f_finale.c b/src/doom/f_finale.c
+index fc45de3..351af2d 100644
+--- a/src/doom/f_finale.c
++++ b/src/doom/f_finale.c
+@@ -241,21 +241,21 @@ void F_TextWrite (void)
+     src = W_CacheLumpName ( finaleflat , PU_CACHE);
+     dest = I_VideoBuffer;
+ 	
+-    for (y=0 ; y<SCREENHEIGHT ; y++)
++    for (y=0 ; y<ORIGHEIGHT ; y++)
+     {
+-	for (x=0 ; x<SCREENWIDTH/64 ; x++)
++	for (x=0 ; x<ORIGWIDTH/64 ; x++)
+ 	{
+ 	    memcpy (dest, src+((y&63)<<6), 64);
+ 	    dest += 64;
+ 	}
+-	if (SCREENWIDTH&63)
++	if (ORIGWIDTH&63)
+ 	{
+-	    memcpy (dest, src+((y&63)<<6), SCREENWIDTH&63);
+-	    dest += (SCREENWIDTH&63);
++	    memcpy (dest, src+((y&63)<<6), ORIGWIDTH&63);
++	    dest += (ORIGWIDTH&63);
+ 	}
+     }
+ 
+-    V_MarkRect (0, 0, SCREENWIDTH, SCREENHEIGHT);
++    V_MarkRect (0, 0, ORIGWIDTH, ORIGHEIGHT);
+     
+     // draw some of the text onto the screen
+     cx = 10;
+@@ -285,7 +285,7 @@ void F_TextWrite (void)
+ 	}
+ 		
+ 	w = SHORT (hu_font[c]->width);
+-	if (cx+w > SCREENWIDTH)
++	if (cx+w > ORIGWIDTH)
+ 	    break;
+ 	V_DrawPatch(cx, cy, hu_font[c]);
+ 	cx+=w;
+@@ -513,7 +513,7 @@ void F_CastPrint (const char *text)
+     }
+     
+     // draw it
+-    cx = SCREENWIDTH/2-width/2;
++    cx = ORIGWIDTH/2-width/2;
+     ch = text;
+     while (ch)
+     {
+@@ -560,9 +560,9 @@ void F_CastDrawer (void)
+ 			
+     patch = W_CacheLumpNum (lump+firstspritelump, PU_CACHE);
+     if (flip)
+-	V_DrawPatchFlipped(SCREENWIDTH/2, 170, patch);
++	V_DrawPatchFlipped(ORIGWIDTH/2, 170, patch);
+     else
+-	V_DrawPatch(SCREENWIDTH/2, 170, patch);
++	V_DrawPatch(ORIGWIDTH/2, 170, patch);
+ }
+ 
+ 
+@@ -588,13 +588,13 @@ F_DrawPatchCol
+     while (column->topdelta != 0xff )
+     {
+ 	source = (byte *)column + 3;
+-	dest = desttop + column->topdelta*SCREENWIDTH;
++	dest = desttop + column->topdelta*ORIGWIDTH;
+ 	count = column->length;
+ 		
+ 	while (count--)
+ 	{
+ 	    *dest = *source++;
+-	    dest += SCREENWIDTH;
++	    dest += ORIGWIDTH;
+ 	}
+ 	column = (column_t *)(  (byte *)column + column->length + 4 );
+     }
+@@ -617,28 +617,28 @@ void F_BunnyScroll (void)
+     p1 = W_CacheLumpName (DEH_String("PFUB2"), PU_LEVEL);
+     p2 = W_CacheLumpName (DEH_String("PFUB1"), PU_LEVEL);
+ 
+-    V_MarkRect (0, 0, SCREENWIDTH, SCREENHEIGHT);
++    V_MarkRect (0, 0, ORIGWIDTH, ORIGHEIGHT);
+ 	
+-    scrolled = (SCREENWIDTH - ((signed int) finalecount-230)/2);
+-    if (scrolled > SCREENWIDTH)
+-	scrolled = SCREENWIDTH;
++    scrolled = (ORIGWIDTH - ((signed int) finalecount-230)/2);
++    if (scrolled > ORIGWIDTH)
++	scrolled = ORIGWIDTH;
+     if (scrolled < 0)
+ 	scrolled = 0;
+ 		
+-    for ( x=0 ; x<SCREENWIDTH ; x++)
++    for ( x=0 ; x<ORIGWIDTH ; x++)
+     {
+-	if (x+scrolled < SCREENWIDTH)
++	if (x+scrolled < ORIGWIDTH)
+ 	    F_DrawPatchCol (x, p1, x+scrolled);
+ 	else
+-	    F_DrawPatchCol (x, p2, x+scrolled - SCREENWIDTH);		
++	    F_DrawPatchCol (x, p2, x+scrolled - ORIGWIDTH);		
+     }
+ 	
+     if (finalecount < 1130)
+ 	return;
+     if (finalecount < 1180)
+     {
+-        V_DrawPatch((SCREENWIDTH - 13 * 8) / 2,
+-                    (SCREENHEIGHT - 8 * 8) / 2, 
++        V_DrawPatch((ORIGWIDTH - 13 * 8) / 2,
++                    (ORIGHEIGHT - 8 * 8) / 2, 
+                     W_CacheLumpName(DEH_String("END0"), PU_CACHE));
+ 	laststage = 0;
+ 	return;
+@@ -654,8 +654,8 @@ void F_BunnyScroll (void)
+     }
+ 	
+     DEH_snprintf(name, 10, "END%i", stage);
+-    V_DrawPatch((SCREENWIDTH - 13 * 8) / 2, 
+-                (SCREENHEIGHT - 8 * 8) / 2, 
++    V_DrawPatch((ORIGWIDTH - 13 * 8) / 2, 
++                (ORIGHEIGHT - 8 * 8) / 2, 
+                 W_CacheLumpName (name,PU_CACHE));
+ }
+ 
+diff --git a/src/doom/hu_lib.c b/src/doom/hu_lib.c
+index 6a42b04..cb69181 100644
+--- a/src/doom/hu_lib.c
++++ b/src/doom/hu_lib.c
+@@ -111,7 +111,7 @@ HUlib_drawTextLine
+ 	    && c <= '_')
+ 	{
+ 	    w = SHORT(l->f[c - l->sc]->width);
+-	    if (x+w > SCREENWIDTH)
++	    if (x+w > ORIGWIDTH)
+ 		break;
+ 	    V_DrawPatchDirect(x, l->y, l->f[c - l->sc]);
+ 	    x += w;
+@@ -119,14 +119,14 @@ HUlib_drawTextLine
+ 	else
+ 	{
+ 	    x += 4;
+-	    if (x >= SCREENWIDTH)
++	    if (x >= ORIGWIDTH)
+ 		break;
+ 	}
+     }
+ 
+     // draw the cursor if requested
+     if (drawcursor
+-	&& x + SHORT(l->f['_' - l->sc]->width) <= SCREENWIDTH)
++	&& x + SHORT(l->f['_' - l->sc]->width) <= ORIGWIDTH)
+     {
+ 	V_DrawPatchDirect(x, l->y, l->f['_' - l->sc]);
+     }
+@@ -148,7 +148,7 @@ void HUlib_eraseTextLine(hu_textline_t* l)
+ 	viewwindowx && l->needsupdate)
+     {
+ 	lh = SHORT(l->f[0]->height) + 1;
+-	for (y=l->y,yoffset=y*SCREENWIDTH ; y<l->y+lh ; y++,yoffset+=SCREENWIDTH)
++	for (y=l->y*HIRES,yoffset=y*SCREENWIDTH ; y<(l->y+lh)*HIRES ; y++,yoffset+=SCREENWIDTH)
+ 	{
+ 	    if (y < viewwindowy || y >= viewwindowy + viewheight)
+ 		R_VideoErase(yoffset, SCREENWIDTH); // erase entire line
+diff --git a/src/doom/hu_stuff.c b/src/doom/hu_stuff.c
+index cfc69d5..a3a54dc 100644
+--- a/src/doom/hu_stuff.c
++++ b/src/doom/hu_stuff.c
+@@ -567,7 +567,7 @@ static void StartChatInput(int dest)
+     HUlib_resetIText(&w_chat);
+     HU_queueChatChar(HU_BROADCAST);
+ 
+-    I_StartTextInput(0, 8, SCREENWIDTH, 16);
++    I_StartTextInput(0, 8, ORIGWIDTH, 16);
+ }
+ 
+ static void StopChatInput(void)
+diff --git a/src/doom/m_menu.c b/src/doom/m_menu.c
+index 0da4869..67376b7 100644
+--- a/src/doom/m_menu.c
++++ b/src/doom/m_menu.c
+@@ -1330,7 +1330,7 @@ M_WriteText
+ 	}
+ 		
+ 	w = SHORT (hu_font[c]->width);
+-	if (cx+w > SCREENWIDTH)
++	if (cx+w > ORIGWIDTH)
+ 	    break;
+ 	V_DrawPatchDirect(cx, cy, hu_font[c]);
+ 	cx+=w;
+@@ -1950,7 +1950,7 @@ void M_Drawer (void)
+     if (messageToPrint)
+     {
+ 	start = 0;
+-	y = SCREENHEIGHT/2 - M_StringHeight(messageString) / 2;
++	y = ORIGHEIGHT/2 - M_StringHeight(messageString) / 2;
+ 	while (messageString[start] != '\0')
+ 	{
+ 	    boolean foundnewline = false;
+@@ -1978,7 +1978,7 @@ void M_Drawer (void)
+                 start += strlen(string);
+             }
+ 
+-	    x = SCREENWIDTH/2 - M_StringWidth(string) / 2;
++	    x = ORIGWIDTH/2 - M_StringWidth(string) / 2;
+ 	    M_WriteText(x, y, string);
+ 	    y += SHORT(hu_font[0]->height);
+ 	}
 diff --git a/src/doom/p_inter.c b/src/doom/p_inter.c
 index b7c04b9..4e3ff68 100644
 --- a/src/doom/p_inter.c
@@ -156,7 +394,7 @@ index ea380fb..732be34 100644
      col &= texturewidthmask[tex];
      lump = texturecolumnlump[tex][col];
 diff --git a/src/doom/r_defs.h b/src/doom/r_defs.h
-index d87ca38..641227e 100644
+index d87ca38..bcbb2f8 100644
 --- a/src/doom/r_defs.h
 +++ b/src/doom/r_defs.h
 @@ -48,7 +48,7 @@
@@ -168,8 +406,96 @@ index d87ca38..641227e 100644
  
  
  
+@@ -430,15 +430,15 @@ typedef struct
+   
+   // leave pads for [minx-1]/[maxx+1]
+   
+-  byte		pad1;
++  unsigned short	pad1;
+   // Here lies the rub for all
+   //  dynamic resize/change of resolution.
+-  byte		top[SCREENWIDTH];
+-  byte		pad2;
+-  byte		pad3;
++  unsigned short	top[SCREENWIDTH];
++  unsigned short	pad2;
++  unsigned short	pad3;
+   // See above.
+-  byte		bottom[SCREENWIDTH];
+-  byte		pad4;
++  unsigned short	bottom[SCREENWIDTH];
++  unsigned short	pad4;
+ 
+ } visplane_t;
+ 
+diff --git a/src/doom/r_draw.c b/src/doom/r_draw.c
+index 43c4b4b..6ddec2e 100644
+--- a/src/doom/r_draw.c
++++ b/src/doom/r_draw.c
+@@ -42,7 +42,7 @@
+ #define MAXHEIGHT			832
+ 
+ // status bar height at bottom of screen
+-#define SBARHEIGHT		32
++#define SBARHEIGHT		(32 * HIRES)
+ 
+ //
+ // All drawing to the view buffer is accomplished in this file.
+diff --git a/src/doom/r_main.c b/src/doom/r_main.c
+index 567ea4b..2560c41 100644
+--- a/src/doom/r_main.c
++++ b/src/doom/r_main.c
+@@ -34,6 +34,7 @@
+ 
+ #include "r_local.h"
+ #include "r_sky.h"
++#include "st_stuff.h"
+ 
+ 
+ 
+@@ -622,7 +623,7 @@ void R_InitLightTables (void)
+ 	startmap = ((LIGHTLEVELS-1-i)*2)*NUMCOLORMAPS/LIGHTLEVELS;
+ 	for (j=0 ; j<MAXLIGHTZ ; j++)
+ 	{
+-	    scale = FixedDiv ((SCREENWIDTH/2*FRACUNIT), (j+1)<<LIGHTZSHIFT);
++	    scale = FixedDiv ((ORIGWIDTH/2*FRACUNIT), (j+1)<<LIGHTZSHIFT);
+ 	    scale >>= LIGHTSCALESHIFT;
+ 	    level = startmap - scale/DISTMAP;
+ 	    
+@@ -682,8 +683,9 @@ void R_ExecuteSetViewSize (void)
+     }
+     else
+     {
+-	scaledviewwidth = setblocks*32;
+-	viewheight = (setblocks*168/10)&~7;
++	// OpenUI: the view border is not scaled, so the smallest view is the one that fills the width.
++	scaledviewwidth = SCREENWIDTH;
++	viewheight = SCREENHEIGHT - ST_HEIGHT * HIRES;
+     }
+     
+     detailshift = setdetail;
+@@ -715,8 +717,8 @@ void R_ExecuteSetViewSize (void)
+     R_InitTextureMapping ();
+     
+     // psprite scales
+-    pspritescale = FRACUNIT*viewwidth/SCREENWIDTH;
+-    pspriteiscale = FRACUNIT*SCREENWIDTH/viewwidth;
++    pspritescale = FRACUNIT*viewwidth/ORIGWIDTH;
++    pspriteiscale = FRACUNIT*ORIGWIDTH/viewwidth;
+     
+     // thing clipping
+     for (i=0 ; i<viewwidth ; i++)
+@@ -743,7 +745,7 @@ void R_ExecuteSetViewSize (void)
+ 	startmap = ((LIGHTLEVELS-1-i)*2)*NUMCOLORMAPS/LIGHTLEVELS;
+ 	for (j=0 ; j<MAXLIGHTSCALE ; j++)
+ 	{
+-	    level = startmap - j*SCREENWIDTH/(viewwidth<<detailshift)/DISTMAP;
++	    level = startmap - j*ORIGWIDTH/(viewwidth<<detailshift)/DISTMAP;
+ 	    
+ 	    if (level < 0)
+ 		level = 0;
 diff --git a/src/doom/r_plane.c b/src/doom/r_plane.c
-index 2a7f7bd..26bebc4 100644
+index 2a7f7bd..9bc62c0 100644
 --- a/src/doom/r_plane.c
 +++ b/src/doom/r_plane.c
 @@ -42,14 +42,14 @@ planefunction_t		ceilingfunc;
@@ -189,6 +515,197 @@ index 2a7f7bd..26bebc4 100644
  short			openings[MAXOPENINGS];
  short*			lastopening;
  
+@@ -290,7 +290,7 @@ R_CheckPlane
+     }
+ 
+     for (x=intrl ; x<= intrh ; x++)
+-	if (pl->top[x] != 0xff)
++	if (pl->top[x] != 0xffff)
+ 	    break;
+ 
+     if (x > intrh)
+@@ -431,8 +431,8 @@ void R_DrawPlanes (void)
+ 
+ 	planezlight = zlight[light];
+ 
+-	pl->top[pl->maxx+1] = 0xff;
+-	pl->top[pl->minx-1] = 0xff;
++	pl->top[pl->maxx+1] = 0xffff;
++	pl->top[pl->minx-1] = 0xffff;
+ 		
+ 	stop = pl->maxx + 1;
+ 
+diff --git a/src/doom/r_sky.c b/src/doom/r_sky.c
+index bcd5a75..469ed78 100644
+--- a/src/doom/r_sky.c
++++ b/src/doom/r_sky.c
+@@ -47,6 +47,6 @@ int			skytexturemid;
+ void R_InitSkyMap (void)
+ {
+   // skyflatnum = R_FlatNumForName ( SKYFLATNAME );
+-    skytexturemid = SCREENHEIGHT/2*FRACUNIT;
++    skytexturemid = ORIGHEIGHT/2*FRACUNIT;
+ }
+ 
+diff --git a/src/doom/r_things.c b/src/doom/r_things.c
+index b9e879c..80e689b 100644
+--- a/src/doom/r_things.c
++++ b/src/doom/r_things.c
+@@ -38,7 +38,7 @@
+ 
+ 
+ #define MINZ				(FRACUNIT*4)
+-#define BASEYCENTER			(SCREENHEIGHT/2)
++#define BASEYCENTER			(ORIGHEIGHT/2)
+ 
+ //void R_DrawColumn (void);
+ //void R_DrawFuzzColumn (void);
+@@ -665,7 +665,7 @@ void R_DrawPSprite (pspdef_t* psp)
+     flip = (boolean)sprframe->flip[0];
+     
+     // calculate edges of the shape
+-    tx = psp->sx-(SCREENWIDTH/2)*FRACUNIT;
++    tx = psp->sx-(ORIGWIDTH/2)*FRACUNIT;
+ 	
+     tx -= spriteoffset[lump];	
+     x1 = (centerxfrac + FixedMul (tx,pspritescale) ) >>FRACBITS;
+diff --git a/src/doom/st_stuff.c b/src/doom/st_stuff.c
+index 95e24c1..40328e5 100644
+--- a/src/doom/st_stuff.c
++++ b/src/doom/st_stuff.c
+@@ -255,7 +255,7 @@
+ #define ST_OUTHEIGHT		1
+ 
+ #define ST_MAPTITLEX \
+-    (SCREENWIDTH - ST_MAPWIDTH * ST_CHATFONTWIDTH)
++    (ORIGWIDTH - ST_MAPWIDTH * ST_CHATFONTWIDTH)
+ 
+ #define ST_MAPTITLEY		0
+ #define ST_MAPHEIGHT		1
+@@ -1447,6 +1447,6 @@ void ST_Stop (void)
+ void ST_Init (void)
+ {
+     ST_loadData();
+-    st_backing_screen = (pixel_t *) Z_Malloc(ST_WIDTH * ST_HEIGHT * sizeof(*st_backing_screen), PU_STATIC, 0);
++    st_backing_screen = (pixel_t *) Z_Malloc(SCREENWIDTH * ST_HEIGHT * HIRES * sizeof(*st_backing_screen), PU_STATIC, 0);
+ }
+ 
+diff --git a/src/doom/st_stuff.h b/src/doom/st_stuff.h
+index b01a5ae..ec5fa02 100644
+--- a/src/doom/st_stuff.h
++++ b/src/doom/st_stuff.h
+@@ -28,8 +28,8 @@
+ // Size of statusbar.
+ // Now sensitive for scaling.
+ #define ST_HEIGHT	32
+-#define ST_WIDTH	SCREENWIDTH
+-#define ST_Y		(SCREENHEIGHT - ST_HEIGHT)
++#define ST_WIDTH	ORIGWIDTH
++#define ST_Y		(ORIGHEIGHT - ST_HEIGHT)
+ 
+ 
+ //
+diff --git a/src/doom/wi_stuff.c b/src/doom/wi_stuff.c
+index 965cc55..c49ed07 100644
+--- a/src/doom/wi_stuff.c
++++ b/src/doom/wi_stuff.c
+@@ -80,7 +80,7 @@
+ #define SP_STATSY		50
+ 
+ #define SP_TIMEX		16
+-#define SP_TIMEY		(SCREENHEIGHT-32)
++#define SP_TIMEY		(ORIGHEIGHT-32)
+ 
+ 
+ // NET GAME STUFF
+@@ -420,18 +420,18 @@ void WI_drawLF(void)
+     if (gamemode != commercial || wbs->last < NUMCMAPS)
+     {
+         // draw <LevelName> 
+-        V_DrawPatch((SCREENWIDTH - SHORT(lnames[wbs->last]->width))/2,
++        V_DrawPatch((ORIGWIDTH - SHORT(lnames[wbs->last]->width))/2,
+                     y, lnames[wbs->last]);
+ 
+         // draw "Finished!"
+         y += (5*SHORT(lnames[wbs->last]->height))/4;
+ 
+-        V_DrawPatch((SCREENWIDTH - SHORT(finished->width)) / 2, y, finished);
++        V_DrawPatch((ORIGWIDTH - SHORT(finished->width)) / 2, y, finished);
+     }
+     else if (wbs->last == NUMCMAPS)
+     {
+         // MAP33 - draw "Finished!" only
+-        V_DrawPatch((SCREENWIDTH - SHORT(finished->width)) / 2, y, finished);
++        V_DrawPatch((ORIGWIDTH - SHORT(finished->width)) / 2, y, finished);
+     }
+     else if (wbs->last > NUMCMAPS)
+     {
+@@ -440,7 +440,7 @@ void WI_drawLF(void)
+         // bits of memory at this point, but let's try to be accurate
+         // anyway.  This deliberately triggers a V_DrawPatch error.
+ 
+-        patch_t tmp = { SCREENWIDTH, SCREENHEIGHT, 1, 1, 
++        patch_t tmp = { ORIGWIDTH, ORIGHEIGHT, 1, 1, 
+                         { 0, 0, 0, 0, 0, 0, 0, 0 } };
+ 
+         V_DrawPatch(0, y, &tmp);
+@@ -455,14 +455,14 @@ void WI_drawEL(void)
+     int y = WI_TITLEY;
+ 
+     // draw "Entering"
+-    V_DrawPatch((SCREENWIDTH - SHORT(entering->width))/2,
++    V_DrawPatch((ORIGWIDTH - SHORT(entering->width))/2,
+ 		y,
+                 entering);
+ 
+     // draw level
+     y += (5*SHORT(lnames[wbs->next]->height))/4;
+ 
+-    V_DrawPatch((SCREENWIDTH - SHORT(lnames[wbs->next]->width))/2,
++    V_DrawPatch((ORIGWIDTH - SHORT(lnames[wbs->next]->width))/2,
+ 		y, 
+                 lnames[wbs->next]);
+ 
+@@ -490,9 +490,9 @@ WI_drawOnLnode
+ 	bottom = top + SHORT(c[i]->height);
+ 
+ 	if (left >= 0
+-	    && right < SCREENWIDTH
++	    && right < ORIGWIDTH
+ 	    && top >= 0
+-	    && bottom < SCREENHEIGHT)
++	    && bottom < ORIGHEIGHT)
+ 	{
+ 	    fits = true;
+ 	}
+@@ -1460,21 +1460,21 @@ void WI_drawStats(void)
+     WI_drawLF();
+ 
+     V_DrawPatch(SP_STATSX, SP_STATSY, kills);
+-    WI_drawPercent(SCREENWIDTH - SP_STATSX, SP_STATSY, cnt_kills[0]);
++    WI_drawPercent(ORIGWIDTH - SP_STATSX, SP_STATSY, cnt_kills[0]);
+ 
+     V_DrawPatch(SP_STATSX, SP_STATSY+lh, items);
+-    WI_drawPercent(SCREENWIDTH - SP_STATSX, SP_STATSY+lh, cnt_items[0]);
++    WI_drawPercent(ORIGWIDTH - SP_STATSX, SP_STATSY+lh, cnt_items[0]);
+ 
+     V_DrawPatch(SP_STATSX, SP_STATSY+2*lh, sp_secret);
+-    WI_drawPercent(SCREENWIDTH - SP_STATSX, SP_STATSY+2*lh, cnt_secret[0]);
++    WI_drawPercent(ORIGWIDTH - SP_STATSX, SP_STATSY+2*lh, cnt_secret[0]);
+ 
+     V_DrawPatch(SP_TIMEX, SP_TIMEY, timepatch);
+-    WI_drawTime(SCREENWIDTH/2 - SP_TIMEX, SP_TIMEY, cnt_time);
++    WI_drawTime(ORIGWIDTH/2 - SP_TIMEX, SP_TIMEY, cnt_time);
+ 
+     if (wbs->epsd < 3)
+     {
+-        V_DrawPatch(SCREENWIDTH/2 + SP_TIMEX, SP_TIMEY, par);
+-        WI_drawTime(SCREENWIDTH - SP_TIMEX, SP_TIMEY, cnt_par);
++        V_DrawPatch(ORIGWIDTH/2 + SP_TIMEX, SP_TIMEY, par);
++        WI_drawTime(ORIGWIDTH - SP_TIMEX, SP_TIMEY, cnt_par);
+     }
+ 
+ }
 diff --git a/src/doomtype.h b/src/doomtype.h
 index 9947a07..4365f7f 100644
 --- a/src/doomtype.h
@@ -232,3 +749,184 @@ index 176538d..33fe005 100644
      #endif
  
      // start doom
+diff --git a/src/i_video.h b/src/i_video.h
+index 0e0ee4e..f65f369 100644
+--- a/src/i_video.h
++++ b/src/i_video.h
+@@ -24,12 +24,16 @@
+ 
+ // Screen width and height.
+ 
+-#define SCREENWIDTH  320
+-#define SCREENHEIGHT 200
++// OpenUI: the 3D view is drawn at HIRES times the original resolution; patches are scaled up to match.
++#define HIRES 3
++#define ORIGWIDTH  320
++#define ORIGHEIGHT 200
++#define SCREENWIDTH  (ORIGWIDTH * HIRES)
++#define SCREENHEIGHT (ORIGHEIGHT * HIRES)
+ 
+ // Screen height used when aspect_ratio_correct=true.
+ 
+-#define SCREENHEIGHT_4_3 240
++#define SCREENHEIGHT_4_3 (240 * HIRES)
+ 
+ typedef boolean (*grabmouse_callback_t)(void);
+ 
+diff --git a/src/v_video.c b/src/v_video.c
+index e4fcbb0..abf9030 100644
+--- a/src/v_video.c
++++ b/src/v_video.c
+@@ -91,6 +91,8 @@ void V_CopyRect(int srcx, int srcy, pixel_t *source,
+     pixel_t *src;
+     pixel_t *dest;
+  
++    srcx *= HIRES; srcy *= HIRES; width *= HIRES; height *= HIRES; destx *= HIRES; desty *= HIRES;
++
+ #ifdef RANGECHECK 
+     if (srcx < 0
+      || srcx + width > SCREENWIDTH
+@@ -139,57 +141,43 @@ void V_SetPatchClipCallback(vpatchclipfunc_t func)
+ //
+ 
+ void V_DrawPatch(int x, int y, patch_t *patch)
+-{ 
+-    int count;
+-    int col;
++{
++    int count, col, w, i, k;
+     column_t *column;
+-    pixel_t *desttop;
+-    pixel_t *dest;
++    pixel_t *desttop, *dest;
+     byte *source;
+-    int w;
+ 
+     y -= SHORT(patch->topoffset);
+     x -= SHORT(patch->leftoffset);
+ 
+-    // haleyjd 08/28/10: Strife needs silent error checking here.
+     if(patchclip_callback)
+     {
+         if(!patchclip_callback(patch, x, y))
+             return;
+     }
+ 
+-#ifdef RANGECHECK
+-    if (x < 0
+-     || x + SHORT(patch->width) > SCREENWIDTH
+-     || y < 0
+-     || y + SHORT(patch->height) > SCREENHEIGHT)
+-    {
+-        I_Error("Bad V_DrawPatch");
+-    }
+-#endif
+-
+-    V_MarkRect(x, y, SHORT(patch->width), SHORT(patch->height));
+-
+-    col = 0;
+-    desttop = dest_screen + y * SCREENWIDTH + x;
++    if (x < 0 || x + SHORT(patch->width) > ORIGWIDTH || y < 0 || y + SHORT(patch->height) > ORIGHEIGHT)
++        return;
+ 
++    desttop = dest_screen + y * HIRES * SCREENWIDTH + x * HIRES;
+     w = SHORT(patch->width);
+ 
+-    for ( ; col<w ; x++, col++, desttop++)
++    for (col = 0 ; col<w ; col++, desttop += HIRES)
+     {
+         column = (column_t *)((byte *)patch + LONG(patch->columnofs[col]));
+ 
+-        // step through the posts in a column
+         while (column->topdelta != 0xff)
+         {
+             source = (byte *)column + 3;
+-            dest = desttop + column->topdelta*SCREENWIDTH;
++            dest = desttop + column->topdelta * HIRES * SCREENWIDTH;
+             count = column->length;
+ 
+             while (count--)
+             {
+-                *dest = *source++;
+-                dest += SCREENWIDTH;
++                for (i = 0; i < HIRES; i++, dest += SCREENWIDTH)
++                    for (k = 0; k < HIRES; k++)
++                        dest[k] = *source;
++                source++;
+             }
+             column = (column_t *)((byte *)column + column->length + 4);
+         }
+@@ -204,56 +192,42 @@ void V_DrawPatch(int x, int y, patch_t *patch)
+ 
+ void V_DrawPatchFlipped(int x, int y, patch_t *patch)
+ {
+-    int count;
+-    int col; 
+-    column_t *column; 
+-    pixel_t *desttop;
+-    pixel_t *dest;
+-    byte *source; 
+-    int w; 
+- 
+-    y -= SHORT(patch->topoffset); 
+-    x -= SHORT(patch->leftoffset); 
++    int count, col, w, i, k;
++    column_t *column;
++    pixel_t *desttop, *dest;
++    byte *source;
++
++    y -= SHORT(patch->topoffset);
++    x -= SHORT(patch->leftoffset);
+ 
+-    // haleyjd 08/28/10: Strife needs silent error checking here.
+     if(patchclip_callback)
+     {
+         if(!patchclip_callback(patch, x, y))
+             return;
+     }
+ 
+-#ifdef RANGECHECK 
+-    if (x < 0
+-     || x + SHORT(patch->width) > SCREENWIDTH
+-     || y < 0
+-     || y + SHORT(patch->height) > SCREENHEIGHT)
+-    {
+-        I_Error("Bad V_DrawPatchFlipped");
+-    }
+-#endif
+-
+-    V_MarkRect (x, y, SHORT(patch->width), SHORT(patch->height));
+-
+-    col = 0;
+-    desttop = dest_screen + y * SCREENWIDTH + x;
++    if (x < 0 || x + SHORT(patch->width) > ORIGWIDTH || y < 0 || y + SHORT(patch->height) > ORIGHEIGHT)
++        return;
+ 
++    desttop = dest_screen + y * HIRES * SCREENWIDTH + x * HIRES;
+     w = SHORT(patch->width);
+ 
+-    for ( ; col<w ; x++, col++, desttop++)
++    for (col = 0 ; col<w ; col++, desttop += HIRES)
+     {
+         column = (column_t *)((byte *)patch + LONG(patch->columnofs[w-1-col]));
+ 
+-        // step through the posts in a column
+-        while (column->topdelta != 0xff )
++        while (column->topdelta != 0xff)
+         {
+             source = (byte *)column + 3;
+-            dest = desttop + column->topdelta*SCREENWIDTH;
++            dest = desttop + column->topdelta * HIRES * SCREENWIDTH;
+             count = column->length;
+ 
+             while (count--)
+             {
+-                *dest = *source++;
+-                dest += SCREENWIDTH;
++                for (i = 0; i < HIRES; i++, dest += SCREENWIDTH)
++                    for (k = 0; k < HIRES; k++)
++                        dest[k] = *source;
++                source++;
+             }
+             column = (column_t *)((byte *)column + column->length + 4);
+         }

@@ -61,7 +61,7 @@ question -> /api/generate -> OpenUI Lang stream
 ## Limits
 
 - The hall has a fixed number of slots; what does not fit is listed under the game instead of built.
-- DOOM renders at 320 by 200, so long labels are shrunk and then cut.
+- The engine is patched to draw at 960 by 600 (three times DOOM's 320 by 200) so wall text stays readable; very long labels still end in `..`, and the caption under the crosshair spells out the full text.
 - Desktop browsers with a keyboard only.
 
 ## Credits and licence
