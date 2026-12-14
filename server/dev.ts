@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { CORS, handle } from "./generate";
 import { EXAMPLES } from "../src/openui/prompt";
@@ -28,7 +28,11 @@ function fixture(raw: string): Response {
   return new Response(body, { headers: { ...CORS, "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-createServer(async (req, res) => {
+createServer((req, res) => {
+  serve(req, res).catch(() => res.destroy());
+}).listen(port, "127.0.0.1", () => console.log(`API on http://localhost:${port}/api/generate`));
+
+async function serve(req: IncomingMessage, res: ServerResponse) {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
@@ -57,4 +61,4 @@ createServer(async (req, res) => {
   Readable.fromWeb(response.body as never)
     .on("error", () => res.destroy())
     .pipe(res);
-}).listen(port, "127.0.0.1", () => console.log(`API on http://localhost:${port}/api/generate`));
+}
