@@ -105,6 +105,7 @@ void OUI_Ticker(void)
         // A new level: the old sectors are gone.
         memset(movers, 0, sizeof(movers));
         lasttag = -1;
+        Event(OUI_LEVEL, 0);
     }
     lastlevel = leveltime;
     Movers();

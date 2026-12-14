@@ -123,6 +123,14 @@ export class Hall {
 
   private event(kind: number, id: number) {
     const e = this.engine, f = this.frame;
+    if (kind === EVENT.level) {
+      // The map was reloaded (New Game): every sector and thing is back to its start, so build the hall again.
+      this.shown.clear();
+      this.barrels.fill("none");
+      this.demons.fill("none");
+      this.apply(f, this.streaming);
+      return;
+    }
     if (kind === EVENT.enter) {
       const hit = this.plates.get(id), s = hit && f.sliders[hit[0]];
       if (!hit || !s) return;

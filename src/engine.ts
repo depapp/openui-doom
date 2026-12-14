@@ -15,7 +15,7 @@ export interface Slots {
   palette: number[];
 }
 
-export const EVENT = { use: 1, shoot: 2, enter: 3, kill: 4 } as const;
+export const EVENT = { use: 1, shoot: 2, enter: 3, kill: 4, level: 5 } as const;
 export const SFX = { on: 23, off: 24, pick: 32, ask: 93, deny: 81 } as const;
 export const THING = { barrel: 2035, imp: 3001, pinky: 3002, zombie: 3004 } as const;
 export const TEX_W = 256, TEX_H = 128;
