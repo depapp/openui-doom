@@ -1,0 +1,234 @@
+diff --git a/configure.ac b/configure.ac
+index ae1320b..a6c8507 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -115,7 +115,7 @@ AS_IF([test "x$with_libpng" != xno], [
+ 
+ # TODO: We currently link everything against libraries that don't need it.
+ # Use the specific library CFLAGS/LIBS variables instead of setting them here.
+-EMFLAGS="-gsource-map -s INVOKE_RUN=1 -s USE_SDL=2 -s USE_SDL_MIXER=2 -s LEGACY_GL_EMULATION=0 -s USE_SDL_NET=2 -s ASSERTIONS=0 -s WASM=1 -s ALLOW_MEMORY_GROWTH=0 -s FORCE_FILESYSTEM=1 -s EXTRA_EXPORTED_RUNTIME_METHODS=[['FS','ccall']] -s SAFE_HEAP=1 -s EXIT_RUNTIME=1 -s STACK_OVERFLOW_CHECK=1 -s PROXY_POSIX_SOCKETS=0 -s USE_PTHREADS=0 -s PROXY_TO_PTHREAD=0 -s TOTAL_MEMORY=64MB -s ERROR_ON_UNDEFINED_SYMBOLS=0 -s ASYNCIFY -O3 --source-map-base /"
++EMFLAGS="-gsource-map -s INVOKE_RUN=1 -s USE_SDL=2 -s USE_SDL_MIXER=2 -s LEGACY_GL_EMULATION=0 -s USE_SDL_NET=2 -s ASSERTIONS=0 -s WASM=1 -s ALLOW_MEMORY_GROWTH=0 -s FORCE_FILESYSTEM=1 -s EXPORTED_RUNTIME_METHODS=[['FS','ccall','HEAPU8']] -s EXIT_RUNTIME=1 -s PROXY_POSIX_SOCKETS=0 -s USE_PTHREADS=0 -s PROXY_TO_PTHREAD=0 -s TOTAL_MEMORY=64MB -s STACK_SIZE=5MB -s ERROR_ON_UNDEFINED_SYMBOLS=0 -s ASYNCIFY -O3 --source-map-base /"
+ 
+ CFLAGS="$CFLAGS $SDL_CFLAGS ${SAMPLERATE_CFLAGS:-} ${PNG_CFLAGS:-} $EMFLAGS"
+ LDFLAGS="$LDFLAGS $SDL_LIBS ${SAMPLERATE_LIBS:-} ${PNG_LIBS:-} $EMFLAGS -lwebsocket.js"
+diff --git a/src/doom/Makefile.am b/src/doom/Makefile.am
+index 89ca2b4..40ea189 100644
+--- a/src/doom/Makefile.am
++++ b/src/doom/Makefile.am
+@@ -6,6 +6,7 @@ noinst_LIBRARIES=libdoom.a
+ 
+ libdoom_a_SOURCES =             \
+ am_map.c           am_map.h     \
++oui.c              oui.h        \
+ deh_ammo.c                      \
+ deh_bexstr.c                    \
+ deh_cheat.c                     \
+diff --git a/src/doom/p_inter.c b/src/doom/p_inter.c
+index b7c04b9..4e3ff68 100644
+--- a/src/doom/p_inter.c
++++ b/src/doom/p_inter.c
+@@ -38,6 +38,7 @@
+ #include "s_sound.h"
+ 
+ #include "p_inter.h"
++#include "oui.h"
+ 
+ 
+ #define BONUSADD	6
+@@ -678,6 +679,8 @@ P_KillMobj
+ {
+     mobjtype_t	item;
+     mobj_t*	mo;
++
++    OUI_Killed(target);
+ 	
+     target->flags &= ~(MF_SHOOTABLE|MF_FLOAT|MF_SKULLFLY);
+ 
+diff --git a/src/doom/p_map.c b/src/doom/p_map.c
+index 2d98080..ee137ff 100644
+--- a/src/doom/p_map.c
++++ b/src/doom/p_map.c
+@@ -36,6 +36,7 @@
+ // State.
+ #include "doomstat.h"
+ #include "r_state.h"
++#include "oui.h"
+ // Data.
+ #include "sounds.h"
+ 
+@@ -956,6 +957,11 @@ boolean PTR_ShootTraverse (intercept_t* in)
+ 		
+ 	dist = FixedMul (attackrange, in->frac);
+ 
++	// Autoaim at a monster behind a control would lift the bullet over it;
++	// a control in front of the gun barrel takes the shot.
++	if (shootthing->player && li->special == OUI_SPECIAL && openbottom > shootz)
++	    goto hitline;
++
+         // e6y: emulation of missed back side on two-sided lines.
+         // backsector can be NULL when emulating missing back side.
+ 
+@@ -992,6 +998,9 @@ boolean PTR_ShootTraverse (intercept_t* in)
+ 	
+ 	// hit line
+       hitline:
++	// Only a bullet that stops on the wall counts as shooting it.
++	if (shootthing->player)
++	    OUI_Line (li, OUI_SHOOT);
+ 	// position a bit closer
+ 	frac = in->frac - FixedDiv (4*FRACUNIT,attackrange);
+ 	x = trace.x + FixedMul (trace.dx, frac);
+diff --git a/src/doom/p_mobj.h b/src/doom/p_mobj.h
+index 90ed764..d1c8f2b 100644
+--- a/src/doom/p_mobj.h
++++ b/src/doom/p_mobj.h
+@@ -276,6 +276,8 @@ typedef struct mobj_s
+ 
+     // Thing being chased/attacked for tracers.
+     struct mobj_s*	tracer;	
++
++    int			oui_id;
+     
+ } mobj_t;
+ 
+diff --git a/src/doom/p_switch.c b/src/doom/p_switch.c
+index b9ef219..4b79013 100644
+--- a/src/doom/p_switch.c
++++ b/src/doom/p_switch.c
+@@ -34,6 +34,7 @@
+ // State.
+ #include "doomstat.h"
+ #include "r_state.h"
++#include "oui.h"
+ 
+ 
+ //
+@@ -265,6 +266,8 @@ P_UseSpecialLine
+   line_t*	line,
+   int		side )
+ {               
++    if (line->special == OUI_SPECIAL)
++	return thing->player && OUI_Line(line, OUI_USE);
+ 
+     // Err...
+     // Use the back sides of VERY SPECIAL lines...
+diff --git a/src/doom/p_tick.c b/src/doom/p_tick.c
+index 5a93b80..acd0134 100644
+--- a/src/doom/p_tick.c
++++ b/src/doom/p_tick.c
+@@ -22,6 +22,7 @@
+ #include "p_local.h"
+ 
+ #include "doomstat.h"
++#include "oui.h"
+ 
+ 
+ int	leveltime;
+@@ -145,6 +146,7 @@ void P_Ticker (void)
+ 	    P_PlayerThink (&players[i]);
+ 			
+     P_RunThinkers ();
++    OUI_Ticker ();
+     P_UpdateSpecials ();
+     P_RespawnSpecials ();
+ 
+diff --git a/src/doom/r_data.c b/src/doom/r_data.c
+index ea380fb..732be34 100644
+--- a/src/doom/r_data.c
++++ b/src/doom/r_data.c
+@@ -37,6 +37,7 @@
+ 
+ 
+ #include "r_data.h"
++#include "oui.h"
+ 
+ //
+ // Graphics.
+@@ -383,6 +384,10 @@ R_GetColumn
+ {
+     int		lump;
+     int		ofs;
++    byte*	oui = OUI_Column(tex, col);
++
++    if (oui)
++	return oui;
+ 	
+     col &= texturewidthmask[tex];
+     lump = texturecolumnlump[tex][col];
+diff --git a/src/doom/r_defs.h b/src/doom/r_defs.h
+index d87ca38..641227e 100644
+--- a/src/doom/r_defs.h
++++ b/src/doom/r_defs.h
+@@ -48,7 +48,7 @@
+ #define SIL_TOP			2
+ #define SIL_BOTH		3
+ 
+-#define MAXDRAWSEGS		256
++#define MAXDRAWSEGS		2048
+ 
+ 
+ 
+diff --git a/src/doom/r_plane.c b/src/doom/r_plane.c
+index 2a7f7bd..26bebc4 100644
+--- a/src/doom/r_plane.c
++++ b/src/doom/r_plane.c
+@@ -42,14 +42,14 @@ planefunction_t		ceilingfunc;
+ //
+ 
+ // Here comes the obnoxious "visplane".
+-#define MAXVISPLANES	128
++#define MAXVISPLANES	1024
+ visplane_t		visplanes[MAXVISPLANES];
+ visplane_t*		lastvisplane;
+ visplane_t*		floorplane;
+ visplane_t*		ceilingplane;
+ 
+ // ?
+-#define MAXOPENINGS	SCREENWIDTH*64
++#define MAXOPENINGS	SCREENWIDTH*512
+ short			openings[MAXOPENINGS];
+ short*			lastopening;
+ 
+diff --git a/src/doomtype.h b/src/doomtype.h
+index 9947a07..4365f7f 100644
+--- a/src/doomtype.h
++++ b/src/doomtype.h
+@@ -100,21 +100,12 @@
+ 
+ #include <inttypes.h>
+ 
+-#if defined(__cplusplus) || defined(__bool_true_false_are_defined)
++// One width in every translation unit: files that pull in <stdbool.h> used to
++// get a 1-byte boolean while the rest got a 4-byte enum.
+ 
+-// Use builtin bool type with C++.
++#include <stdbool.h>
+ 
+-typedef bool boolean;
+-
+-#else
+-
+-typedef enum 
+-{
+-    false, 
+-    true
+-} boolean;
+-
+-#endif
++typedef int boolean;
+ 
+ typedef uint8_t byte;
+ typedef uint8_t pixel_t;
+diff --git a/src/i_main.c b/src/i_main.c
+index 176538d..33fe005 100644
+--- a/src/i_main.c
++++ b/src/i_main.c
+@@ -61,6 +61,8 @@ int main(int argc, char **argv)
+ 
+     #ifdef SDL_HINT_NO_SIGNAL_HANDLERS
+     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
++    // Keys reach the game only while its canvas has focus, so the page can have a text box.
++    SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");
+     #endif
+ 
+     // start doom
