@@ -24,7 +24,7 @@ index 89ca2b4..40ea189 100644
  deh_bexstr.c                    \
  deh_cheat.c                     \
 diff --git a/src/doom/am_map.c b/src/doom/am_map.c
-index 2ea9f62..7b7e7b5 100644
+index 2ea9f62..7535321 100644
 --- a/src/doom/am_map.c
 +++ b/src/doom/am_map.c
 @@ -201,7 +201,7 @@ static int 	leveljuststarted = 1; 	// kluge until AM_LevelInit() is called
@@ -36,6 +36,17 @@ index 2ea9f62..7b7e7b5 100644
  
  // location of window on screen
  static int 	f_x;
+@@ -1345,8 +1345,8 @@ void AM_drawMarks(void)
+ 	    h = 6; // because something's wrong with the wad, i guess
+ 	    fx = CXMTOF(markpoints[i].x);
+ 	    fy = CYMTOF(markpoints[i].y);
+-	    if (fx >= f_x && fx <= f_w - w && fy >= f_y && fy <= f_h - h)
+-		V_DrawPatch(fx, fy, marknums[i]);
++	    if (fx >= f_x && fx <= f_w - w * HIRES && fy >= f_y && fy <= f_h - h * HIRES)
++		V_DrawPatch(fx / HIRES, fy / HIRES, marknums[i]);
+ 	}
+     }
+ 
 diff --git a/src/doom/d_main.c b/src/doom/d_main.c
 index 9a462e2..d9d034f 100644
 --- a/src/doom/d_main.c
