@@ -8,7 +8,7 @@
     "dev": "vite",
     "api": "tsx server/dev.ts",
     "spec": "tsx scripts/spec.ts",
-    "wad": "node wad/build.mjs ${IWAD:-/usr/share/games/doom/freedoom1.wad} public/openui.wad",
+    "wad": "node wad/build.mjs public/freedoom1.wad public/openui.wad",
     "build": "npm run spec && tsc && vite build",
     "test": "vitest run",
     "typecheck": "tsc"

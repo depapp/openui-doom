@@ -56,7 +56,7 @@ question -> /api/generate -> OpenUI Lang stream
 - **Movement** is DOOM's own: floors and ceilings are sectors that the page asks the engine to raise or lower, with the usual stone-grinding sound.
 - **Input** comes back from hooks in the engine: a bullet stopping on a tagged line, a use press, the player's feet entering a tagged sector, a tagged thing dying.
 
-`engine/doom-wasm.patch` and `engine/oui.c` are the changes to [cloudflare/doom-wasm](https://github.com/cloudflare/doom-wasm); `engine/build.sh` rebuilds the WebAssembly, and `npm run wad` rebuilds the level (needs `zdbsp` and a Freedoom IWAD).
+`engine/doom-wasm.patch` and `engine/oui.c` are the changes to [cloudflare/doom-wasm](https://github.com/cloudflare/doom-wasm); `engine/build.sh` rebuilds the WebAssembly, and `npm run wad` rebuilds the level (needs `zdbsp`).
 
 ## Limits
 
