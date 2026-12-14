@@ -88,6 +88,14 @@ boot(canvas)
     $("boot").hidden = true;
     hall = new Hall(engine, { set: (name, value) => session.set(name, value), ask: (p) => void session.ask(p, true) });
     engine.message("ASK ANYTHING. THE ANSWER IS THIS ROOM.");
+    let shown = "";
+    setInterval(() => {
+      const at = hall?.look(), html = at ? `${at.how ? `<b>${escape(at.how)}</b> ` : ""}${escape(at.text)}` : "";
+      if (html === shown) return;
+      shown = html;
+      $("look").innerHTML = html;
+      $("look").hidden = !html;
+    }, 120);
     if (pending) show(pending);
     canvas.focus();
     // For end-to-end tests.

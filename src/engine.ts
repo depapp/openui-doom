@@ -4,13 +4,14 @@ export interface Face { tex: string; line: number; width: number }
 export interface Block { tag: number; x: number; y: number; faces: Face[]; height: number }
 export interface Slots {
   title: string[];
-  screens: { tag: number; tex: string; open: number; closed: number }[];
-  bars: (Omit<Block, "height"> & { min: number; max: number })[];
-  sliders: { plates: number[]; riser: number; tex: string; height: number }[];
+  screens: { tag: number; tex: string; open: number; closed: number; x: number; y: number }[];
+  bars: (Omit<Block, "height"> & { rest: number; min: number; max: number })[];
+  sliders: { plates: number[]; riser: number; tex: string; height: number; x: number; y: number }[];
   picks: Block[];
   toggles: Block[];
   counters: Block[];
   demons: Block[];
+  hall: { x0: number; x1: number; y0: number; y1: number };
   start: { x: number; y: number; angle: number };
   palette: number[];
 }
@@ -36,6 +37,8 @@ export interface Engine {
   remove(id: number): void;
   message(text: string): void;
   sound(sfx: number): void;
+  /** Where the player stands and the compass angle they face, or null outside a level. */
+  player(): { x: number; y: number; angle: number } | null;
   onEvent: (kind: number, id: number) => void;
 }
 
@@ -48,6 +51,7 @@ export async function boot(canvas: HTMLCanvasElement, log: (line: string) => voi
   return new Promise((resolve, reject) => {
     let M!: EmModule;
     const call = (name: string, types: string[], args: unknown[]) => M.ccall(name, "number", types, args);
+    let ready = false;
     const engine: Engine = {
       slots,
       texture(name, columns) {
@@ -60,9 +64,12 @@ export async function boot(canvas: HTMLCanvasElement, log: (line: string) => voi
       remove: (id) => void call("oui_remove", ["number"], [id]),
       message: (text) => void call("oui_message", ["string"], [text.slice(0, 150)]),
       sound: (sfx) => void call("oui_sound", ["number"], [sfx]),
+      player() {
+        const p = (what: number) => call("oui_player", ["number"], [what]);
+        return ready && p(3) !== -1 ? { x: p(0), y: p(1), angle: p(2) } : null;
+      },
       onEvent: () => {},
     };
-    let ready = false;
     const module: Record<string, unknown> = {
       canvas,
       noInitialRun: true,

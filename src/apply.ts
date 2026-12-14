@@ -1,5 +1,5 @@
 import { EVENT, SFX, THING, type Engine } from "./engine";
-import { emptyFrame, plateValue, platesLit, stepCounter, type Frame } from "./hall";
+import { emptyFrame, plateValue, platesLit, stepCounter, type Frame, type Screen } from "./hall";
 import type { Scalar } from "./openui/runtime";
 import { COLOR, TINT, face, pillar, quantizer, render, screen, title, type Draw } from "./paint";
 
@@ -66,7 +66,7 @@ export class Hall {
       if (!this.changed(`bar${i}`, v)) return;
       const slot = s.bars[i];
       if (v) this.paint(slot.faces[0].tex, pillar(v.label, v.value), slot.faces[0].width, 128);
-      e.move(slot.tag, false, v ? Math.round(slot.min + (slot.max - slot.min) * v.level) : 0, SPEED.bar);
+      e.move(slot.tag, false, v ? Math.round(slot.min + (slot.max - slot.min) * v.level) : slot.rest, SPEED.bar);
     });
 
     frame.sliders.forEach((v, i) => {
@@ -88,9 +88,9 @@ export class Hall {
       if (!this.changed(`counter${i}`, v)) return;
       const slot = s.counters[i];
       if (v) {
-        this.paint(slot.faces[0].tex, face("", "-", COLOR.red, TINT.off), 64, slot.height);
-        this.paint(slot.faces[1].tex, face(v.label, v.text, COLOR.amber), 96, slot.height);
-        this.paint(slot.faces[2].tex, face("", "+", COLOR.green, TINT.on), 64, slot.height);
+        this.paint(slot.faces[0].tex, face("", "-", COLOR.red, TINT.off), slot.faces[0].width, slot.height);
+        this.paint(slot.faces[1].tex, face(v.label, v.text, COLOR.amber), slot.faces[1].width, slot.height);
+        this.paint(slot.faces[2].tex, face("", "+", COLOR.green, TINT.on), slot.faces[2].width, slot.height);
       }
       e.move(slot.tag, false, v ? slot.height : 0, SPEED.block);
     });
@@ -119,6 +119,31 @@ export class Hall {
       if (!v && this.demons[i] !== "none") { e.remove(DEMON + i); this.demons[i] = "none"; }
     });
     this.streaming = streaming;
+  }
+
+  /** What the player is facing, spelled out in full: the game's 320 pixels cannot always show it. */
+  look(): { how: string; text: string } | null {
+    const p = this.engine.player();
+    if (!p) return null;
+    const s = this.engine.slots, f = this.frame;
+    let best: { how: string; text: string } | null = null, near = 1100;
+    const rad = (p.angle * Math.PI) / 180, vx = Math.cos(rad), vy = Math.sin(rad);
+    // Each slot is a flat panel: on a side wall it runs north-south, anywhere else east-west.
+    const see = (at: { x: number; y: number }, half: number, how: string, text: string) => {
+      const wall = Math.abs(at.x) >= s.hall.x1;
+      const t = wall ? (at.x - p.x) / vx : (at.y - p.y) / vy;
+      if (!(t > 0) || t >= near) return;
+      const miss = wall ? p.y + t * vy - at.y : p.x + t * vx - at.x;
+      if (Math.abs(miss) < half + t * 0.04) { near = t; best = { how, text }; }
+    };
+    f.screens.forEach((v, i) => v && see(s.screens[i], 128, "", describe(v)));
+    f.bars.forEach((v, i) => v && see(s.bars[i], 48, "", `${v.label}: ${v.value}`));
+    f.sliders.forEach((v, i) => v && see(s.sliders[i], 128, "Walk the plates", `${v.label}: ${v.text}`));
+    f.toggles.forEach((v, i) => v && see(s.toggles[i], 64, "Shoot to switch", `${v.label}: ${v.value ? "on" : "off"}`));
+    f.counters.forEach((v, i) => v && see(s.counters[i], 128, "Shoot - or +", `${v.label}: ${v.text}`));
+    f.options.forEach((v, i) => v && see(s.picks[i], 64, v.chosen ? "Chosen" : "Shoot the barrel to pick", v.label));
+    f.demons.forEach((v, i) => v && see(s.demons[i], 64, "Kill to ask", v.prompt));
+    return best;
   }
 
   private event(kind: number, id: number) {
@@ -178,3 +203,12 @@ export class Hall {
   }
 }
 
+
+function describe(v: Screen): string {
+  switch (v.kind) {
+    case "sign": case "alert": return v.text;
+    case "stat": case "meter": return `${v.label}: ${v.value}`;
+    case "list": return `${v.title}: ${v.items.join(" / ")}`;
+    case "table": return `${v.title}: ${v.rows.map((r) => r.join(" ")).join(" / ")}`;
+  }
+}

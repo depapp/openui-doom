@@ -1,5 +1,6 @@
 // The hall. It is built once; the page then moves, lights and paints the slots listed here.
 const WALL = "METAL2", FLOOR = "FLOOR4_8", CEIL = "CEIL5_1", TRIM = "SUPPORT2", SHUTTER = "SHAWN2", PAD = "FLAT23";
+const STEP = 32;
 export const HALL = { x0: -448, x1: 448, y0: -192, y1: 1024, ceil: 288 };
 
 export function layout() {
@@ -26,7 +27,7 @@ export function layout() {
     const x0 = left ? HALL.x0 - 16 : HALL.x1, bx = left ? x0 : x0 + 16;
     room(x0, y, x0 + 16, y + 256, { floor: 32, ceil: 32, tag: id, side: SHUTTER, light: 208 });
     walls.push({ x0: bx, y0: y, x1: bx, y1: y + 256, mid: t });
-    slots.screens.push({ tag: id, tex: t, open: 160, closed: 32 });
+    slots.screens.push({ tag: id, tex: t, open: 160, closed: 32, x: bx, y: y + 128 });
   }
 
   // Sliders: a lane of 16 floor plates with a low riser behind it for the label.
@@ -34,19 +35,21 @@ export function layout() {
     const x = i % 2 ? 32 : -288, y = 208 + (i >> 1) * 128, t = next(), plates = [];
     for (let k = 0; k < 16; k++) {
       const id = tag++;
-      room(x + k * 16, y, x + k * 16 + 16, y + 64, { tag: id, flat: PAD, light: 96 });
+      room(x + k * 16, y, x + k * 16 + 16, y + 56, { tag: id, flat: PAD, light: 96 });
       plates.push(id);
     }
+    // The label is lit by the sector in front of it, so a bright strip keeps it readable whichever plates are lit.
+    room(x, y + 56, x + 256, y + 64, { flat: PAD, light: 255 });
     const riser = tag++;
     room(x, y + 64, x + 256, y + 80, { tag: riser, side: TRIM, flat: PAD });
     walls.push({ x0: x, y0: y + 64, x1: x + 256, y1: y + 64, lower: t });
-    slots.sliders.push({ plates, riser, tex: t, height: 32 });
+    slots.sliders.push({ plates, riser, tex: t, height: 40, x: x + 128, y: y + 72 });
   }
 
   // A block that rises out of the floor with painted faces on its south side.
-  const block = (x, y, w, d, faces, shootable = true) => {
+  const block = (x, y, w, d, faces, shootable = true, floor = 0) => {
     const id = tag++;
-    room(x, y, x + w, y + d, { tag: id, side: TRIM, flat: PAD });
+    room(x, y, x + w, y + d, { tag: id, side: TRIM, flat: PAD, floor });
     let fx = x;
     return { tag: id, x: x + w / 2, y: y + d / 2, faces: faces.map((fw) => {
       const t = next(), line = tag++;
@@ -59,10 +62,11 @@ export function layout() {
   // Picks: pedestals a barrel stands on, one per option.
   for (let i = 0; i < 4; i++) slots.picks.push({ ...block(-304 + i * 160, 496, 128, 64, [128], false), height: 32 });
   // Toggles and counters: wall switches you shoot or use.
-  for (let i = 0; i < 2; i++) slots.toggles.push({ ...block(-376 + i * 144, 672, 128, 32, [128]), height: 48 });
-  for (let i = 0; i < 2; i++) slots.counters.push({ ...block(-88 + i * 240, 672, 224, 32, [64, 96, 64]), height: 48 });
-  // Bars: pillars whose height is the value.
-  for (let i = 0; i < 6; i++) slots.bars.push({ ...block(-308 + i * 104, 864, 96, 96, [96]), min: 44, max: 128 });
+  for (let i = 0; i < 2; i++) slots.toggles.push({ ...block(-376 + i * 144, 672, 128, 32, [128]), height: 56 });
+  for (let i = 0; i < 2; i++) slots.counters.push({ ...block(-88 + i * 272, 672, 256, 32, [48, 160, 48]), height: 56 });
+  // Bars: pillars whose height is the value. They stand behind a step, so the painted face is never taller than its texture.
+  room(-308, 848, 316, 864, { floor: STEP, side: TRIM, flat: PAD });
+  for (let i = 0; i < 6; i++) slots.bars.push({ ...block(-308 + i * 104, 864, 96, 96, [96], false, STEP), rest: STEP, min: STEP + 62, max: STEP + 128 });
   // Demons: a monster on a plinth guards each follow-up; the drop keeps it there.
   for (let i = 0; i < 2; i++) slots.demons.push({ ...block(i ? 320 : -448, 912, 128, 112, [128], false), height: 48 });
 
