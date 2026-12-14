@@ -67,6 +67,14 @@ for (const p of PRESETS) {
   b.onclick = () => ask(p);
   $("presets").append(b);
 }
+// The engine reads keys from the canvas only, so a key still held when focus leaves would never be released.
+const held = new Map<string, KeyboardEventInit>();
+canvas.addEventListener("keydown", (e) => { if (e.code !== "KeyT") held.set(e.code, { key: e.key, code: e.code, keyCode: e.keyCode, which: e.which }); }, true);
+canvas.addEventListener("keyup", (e) => held.delete(e.code), true);
+canvas.addEventListener("blur", () => {
+  for (const init of held.values()) canvas.dispatchEvent(new KeyboardEvent("keyup", { ...init, bubbles: true }));
+  held.clear();
+});
 canvas.addEventListener("keydown", (e) => {
   if (e.code !== "KeyT") return;
   e.preventDefault();
