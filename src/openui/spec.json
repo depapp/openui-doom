@@ -1,0 +1,518 @@
+{
+  "root": "Level",
+  "components": {
+    "Level": {
+      "signature": "Level(title: string, items: (Sign | Alert | Stat | Meter | List | Table | Pillars | Plates | Dial | Switch | Barrels | Demon)[])",
+      "description": "The root: a DOOM hall that holds every item."
+    },
+    "Sign": {
+      "signature": "Sign(text: string)",
+      "description": "A wall screen with one or two short sentences."
+    },
+    "Alert": {
+      "signature": "Alert(kind: \"info\" | \"good\" | \"warn\" | \"bad\", text: string)",
+      "description": "A wall screen that glows a colour for a warning or a verdict."
+    },
+    "Stat": {
+      "signature": "Stat(label: string, value: $binding<number | string>, unit?: string)",
+      "description": "A wall screen with one big number."
+    },
+    "Meter": {
+      "signature": "Meter(label: string, value: number, max: number, unit?: string)",
+      "description": "A wall screen with a progress bar filled to value out of max."
+    },
+    "List": {
+      "signature": "List(title: string, items: string[])",
+      "description": "A wall screen with a title and up to 4 short lines."
+    },
+    "Table": {
+      "signature": "Table(title: string, columns: string[], rows: ($binding<number | string>)[][])",
+      "description": "A wall screen with a small table: at most 3 columns and 4 rows."
+    },
+    "Pillars": {
+      "signature": "Pillars(title: string, pillars: Pillar[], unit?: string)",
+      "description": "A bar chart: stone pillars rise out of the floor, as tall as their value."
+    },
+    "Pillar": {
+      "signature": "Pillar(label: string, value: number)",
+      "description": "One pillar in a Pillars chart."
+    },
+    "Plates": {
+      "signature": "Plates(label: string, value: $binding<number>, min: number, max: number, step?: number, unit?: string)",
+      "description": "A slider: a lane of floor plates; the plate the player stands on sets the number."
+    },
+    "Dial": {
+      "signature": "Dial(label: string, value: $binding<number>, min?: number, max?: number, step?: number, unit?: string)",
+      "description": "A stepper: the player shoots its minus or plus panel."
+    },
+    "Switch": {
+      "signature": "Switch(label: string, value: $binding<boolean>)",
+      "description": "A toggle: a wall switch the player shoots or presses."
+    },
+    "Barrels": {
+      "signature": "Barrels(label: string, value: $binding<number | string>, options: Barrel[])",
+      "description": "A single choice: one explosive barrel per option; the player shoots the one they want."
+    },
+    "Barrel": {
+      "signature": "Barrel(value: $binding<number | string>, label: string)",
+      "description": "One choice in a Barrels."
+    },
+    "Demon": {
+      "signature": "Demon(label: string, prompt: string, kind?: \"imp\" | \"pinky\" | \"zombie\")",
+      "description": "A button guarded by a monster: killing it sends prompt back to you as a follow-up request."
+    }
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Level": {
+        "$ref": "#/$defs/Level"
+      },
+      "Sign": {
+        "$ref": "#/$defs/Sign"
+      },
+      "Alert": {
+        "$ref": "#/$defs/Alert"
+      },
+      "Stat": {
+        "$ref": "#/$defs/Stat"
+      },
+      "Meter": {
+        "$ref": "#/$defs/Meter"
+      },
+      "List": {
+        "$ref": "#/$defs/List"
+      },
+      "Table": {
+        "$ref": "#/$defs/Table"
+      },
+      "Pillars": {
+        "$ref": "#/$defs/Pillars"
+      },
+      "Pillar": {
+        "$ref": "#/$defs/Pillar"
+      },
+      "Plates": {
+        "$ref": "#/$defs/Plates"
+      },
+      "Dial": {
+        "$ref": "#/$defs/Dial"
+      },
+      "Switch": {
+        "$ref": "#/$defs/Switch"
+      },
+      "Barrels": {
+        "$ref": "#/$defs/Barrels"
+      },
+      "Barrel": {
+        "$ref": "#/$defs/Barrel"
+      },
+      "Demon": {
+        "$ref": "#/$defs/Demon"
+      }
+    },
+    "required": [
+      "Level",
+      "Sign",
+      "Alert",
+      "Stat",
+      "Meter",
+      "List",
+      "Table",
+      "Pillars",
+      "Pillar",
+      "Plates",
+      "Dial",
+      "Switch",
+      "Barrels",
+      "Barrel",
+      "Demon"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "Level": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Sign"
+                },
+                {
+                  "$ref": "#/$defs/Alert"
+                },
+                {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/Meter"
+                },
+                {
+                  "$ref": "#/$defs/List"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/Pillars"
+                },
+                {
+                  "$ref": "#/$defs/Plates"
+                },
+                {
+                  "$ref": "#/$defs/Dial"
+                },
+                {
+                  "$ref": "#/$defs/Switch"
+                },
+                {
+                  "$ref": "#/$defs/Barrels"
+                },
+                {
+                  "$ref": "#/$defs/Demon"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "The root: a DOOM hall that holds every item."
+      },
+      "Sign": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A wall screen with one or two short sentences."
+      },
+      "Alert": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "info",
+              "good",
+              "warn",
+              "bad"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A wall screen that glows a colour for a warning or a verdict."
+      },
+      "Stat": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "A wall screen with one big number."
+      },
+      "Meter": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "max"
+        ],
+        "additionalProperties": false,
+        "description": "A wall screen with a progress bar filled to value out of max."
+      },
+      "List": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "A wall screen with a title and up to 4 short lines."
+      },
+      "Table": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "title",
+          "columns",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "A wall screen with a small table: at most 3 columns and 4 rows."
+      },
+      "Pillars": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "pillars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Pillar"
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "pillars"
+        ],
+        "additionalProperties": false,
+        "description": "A bar chart: stone pillars rise out of the floor, as tall as their value."
+      },
+      "Pillar": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "One pillar in a Pillars chart."
+      },
+      "Plates": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "min",
+          "max"
+        ],
+        "additionalProperties": false,
+        "description": "A slider: a lane of floor plates; the plate the player stands on sets the number."
+      },
+      "Dial": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "A stepper: the player shoots its minus or plus panel."
+      },
+      "Switch": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "A toggle: a wall switch the player shoots or presses."
+      },
+      "Barrels": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Barrel"
+            }
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "options"
+        ],
+        "additionalProperties": false,
+        "description": "A single choice: one explosive barrel per option; the player shoots the one they want."
+      },
+      "Barrel": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "One choice in a Barrels."
+      },
+      "Demon": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "imp",
+              "pinky",
+              "zombie"
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "prompt"
+        ],
+        "additionalProperties": false,
+        "description": "A button guarded by a monster: killing it sends prompt back to you as a follow-up request."
+      }
+    }
+  }
+}

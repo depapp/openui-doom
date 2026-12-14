@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenUI runs DOOM</title>
+    <meta name="description" content="Ask anything. The answer is a DOOM level: shoot the option you want." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>OPENUI <span>RUNS</span> DOOM</h1>
+      <p>Ask anything. The answer is a level. Shoot the option you want.</p>
+    </header>
+    <main>
+      <section id="stage">
+        <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+        <div id="lookbox"><p id="look" hidden></p></div>
+        <div id="boot">LOADING DOOM...</div>
+        <form id="ask">
+          <span>&gt;</span>
+          <input id="prompt" autocomplete="off" maxlength="400" placeholder="Ask anything, or start with + to change this level" />
+          <button>ASK</button>
+        </form>
+        <div id="presets"></div>
+        <p id="keys"><b>Click the game</b> to play &middot; <b>W A S D</b> move &middot; <b>&larr; &rarr;</b> or mouse turn &middot; <b>Space</b> or click shoot &middot; <b>E</b> use &middot; <b>T</b> type a question</p>
+      </section>
+      <aside>
+        <h2>OpenUI Lang <span id="status"></span></h2>
+        <pre id="source"></pre>
+        <h2>The level right now</h2>
+        <ul id="legend"></ul>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
