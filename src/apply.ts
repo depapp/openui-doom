@@ -132,7 +132,8 @@ export class Hall {
     const see = (at: { x: number; y: number }, half: number, how: string, text: string) => {
       const wall = Math.abs(at.x) >= s.hall.x1;
       const t = wall ? (at.x - p.x) / vx : (at.y - p.y) / vy;
-      if (!(t > 0) || t >= near) return;
+      // Blocks are painted on their south side only, so from behind there is nothing to read or shoot.
+      if (!(t > 0) || t >= near || (!wall && vy <= 0)) return;
       const miss = wall ? p.y + t * vy - at.y : p.x + t * vx - at.x;
       if (Math.abs(miss) < half + t * 0.04) { near = t; best = { how, text }; }
     };
@@ -209,6 +210,6 @@ function describe(v: Screen): string {
     case "sign": case "alert": return v.text;
     case "stat": case "meter": return `${v.label}: ${v.value}`;
     case "list": return `${v.title}: ${v.items.join(" / ")}`;
-    case "table": return `${v.title}: ${v.rows.map((r) => r.join(" ")).join(" / ")}`;
+    case "table": return `${v.title}: ${v.rows.map((r) => r.map((c, i) => (i && v.columns[i] ? `${v.columns[i]} ${c}` : c)).join(", ")).join(" / ")}`;
   }
 }
