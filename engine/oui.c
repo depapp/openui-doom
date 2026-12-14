@@ -6,6 +6,7 @@
 
 #include "doomdef.h"
 #include "doomstat.h"
+#include "g_game.h"
 #include "info.h"
 #include "p_local.h"
 #include "p_spec.h"
@@ -100,6 +101,12 @@ void OUI_Ticker(void)
     player_t *p = &players[consoleplayer];
     mobj_t *mo = p->mo;
 
+    if (gameepisode != 1 || gamemap != 1)
+    {
+        // The hall is E1M1; every other map belongs to Freedoom, so go back.
+        G_DeferedInitNew(gameskill, 1, 1);
+        return;
+    }
     if (lastlevel != leveltime - 1)
     {
         // A new level: the old sectors are gone.
