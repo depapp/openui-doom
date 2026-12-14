@@ -103,7 +103,7 @@ describe("hall", () => {
 });
 
 describe("controls", () => {
-  const s: Slider = { label: "Days", var: "$days", value: 7, text: "7", min: 2, step: 1, steps: 13 };
+  const s: Slider = { label: "Days", var: "$days", value: 7, text: "7", min: 2, max: 14, step: 1, steps: 13 };
   it("maps every plate of a lane to a value in range, ends included", () => {
     const values = Array.from({ length: PLATES }, (_, k) => plateValue(s, k));
     expect(values[0]).toBe(2);
@@ -112,6 +112,12 @@ describe("controls", () => {
   });
   it("lights the plates up to the one that gives the current value", () => {
     for (let v = 2; v <= 14; v++) expect(plateValue(s, platesLit({ ...s, value: v }) - 1)).toBe(v);
+  });
+  it("ends a lane on the maximum when the step does not divide the range", async () => {
+    const { get } = await run('root = Level("x", [p])\n$v = 400000\np = Plates("Price", $v, 150000, 1000000, 25000, "$")');
+    const lane = plan(get().root, emptySeats()).sliders[0]!;
+    expect(plateValue(lane, 0)).toBe(150000);
+    expect(plateValue(lane, PLATES - 1)).toBe(1000000);
   });
   it("steps a counter and stops at its limits", () => {
     const c = { label: "Guests", var: "$g", value: 38, text: "38", min: 2, max: 40, step: 2 };

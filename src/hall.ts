@@ -13,7 +13,7 @@ export type Screen =
   | { kind: "list"; title: string; items: string[] }
   | { kind: "table"; title: string; columns: string[]; rows: string[][] };
 export interface Bar { label: string; value: string; level: number }
-export interface Slider { label: string; var: string; value: number; text: string; min: number; step: number; steps: number }
+export interface Slider { label: string; var: string; value: number; text: string; min: number; max: number; step: number; steps: number }
 export interface Toggle { label: string; var: string; value: boolean }
 export interface Counter { label: string; var: string; value: number; text: string; min: number; max: number; step: number }
 export interface Option { label: string; var: string; value: Scalar; chosen: boolean }
@@ -98,7 +98,7 @@ export function plan(root: Node | null, seats: Seats): Frame {
         // The lane has 16 plates, so a finer step would have no plate of its own.
         const step = Math.max(Math.abs(num(p.step)) || span / 10, span / (PLATES - 1));
         const value = num(b.value, min);
-        put("sliders", n.id, { label: str(p.label), var: b.var, value, text: format(value, p.unit), min, step, steps: Math.round(span / step) + 1 }, "Plates");
+        put("sliders", n.id, { label: str(p.label), var: b.var, value, text: format(value, p.unit), min, max, step, steps: Math.ceil(span / step - 1e-9) + 1 }, "Plates");
         break;
       }
       case "Dial": {
@@ -150,7 +150,7 @@ export function plan(root: Node | null, seats: Seats): Frame {
 /** The value a slider takes when the player stands on plate k of its lane. */
 export function plateValue(s: Slider, k: number): number {
   const i = Math.min(s.steps - 1, Math.floor((k * s.steps) / PLATES));
-  return Math.round((s.min + i * s.step) * 1e6) / 1e6;
+  return Math.min(s.max, Math.round((s.min + i * s.step) * 1e6) / 1e6);
 }
 /** How many plates of the lane are lit for the current value. */
 export function platesLit(s: Slider): number {
