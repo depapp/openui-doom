@@ -1,4 +1,4 @@
-import { streamProgram } from "./api";
+import { onMonid, streamProgram } from "./api";
 import { Hall } from "./apply";
 import { boot } from "./engine";
 import { emptySeats, plan, type Frame } from "./hall";
@@ -6,7 +6,7 @@ import { Session, type Snapshot } from "./openui/runtime";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("canvas"), form = $<HTMLFormElement>("ask"), prompt = $<HTMLInputElement>("prompt");
-const PRESETS = ["budget for a week in Tokyo", "pizza for a party of 12", "should I rent or buy a home", "plan my marathon training"];
+const PRESETS = ["top Hacker News stories right now", "what is Reddit saying about DOOM", "bitcoin vs ethereum price today", "budget for a week in Tokyo", "pizza for a party of 12"];
 
 let hall: Hall | null = null;
 let seats = emptySeats();
@@ -46,10 +46,25 @@ function show(s: Snapshot) {
 
 const session = new Session(streamProgram, show);
 
+let spent = 0;
+let say: (text: string) => void = () => {};
+onMonid((e) => {
+  const li = document.createElement("li");
+  li.className = e.step === "error" || e.step === "skip" ? "err" : e.step;
+  li.innerHTML = e.step === "done" ? `<b>${escape(`${e.provider} ${e.endpoint}`)}</b> answered for $${(e.cost ?? 0).toFixed(5)}` : escape(e.text);
+  $("monid").append(li);
+  if (e.step === "done") {
+    spent += e.cost ?? 0;
+    $("spent").textContent = `$${spent.toFixed(5)} spent${e.balance == null ? "" : `, $${e.balance.toFixed(2)} left`}`;
+  }
+  say((e.step === "done" ? `MONID: LIVE DATA FROM ${e.provider} FOR $${(e.cost ?? 0).toFixed(5)}` : `MONID: ${e.text}`).toUpperCase());
+});
+
 function ask(text: string) {
   const change = text.startsWith("+");
   const intent = text.replace(/^\+\s*/, "").trim();
   if (!intent) return;
+  $("monid").replaceChildren();
   if (!change) seats = emptySeats();
   void session.ask(intent, change);
   canvas.focus();
@@ -87,7 +102,8 @@ boot(canvas)
   .then((engine) => {
     $("boot").hidden = true;
     hall = new Hall(engine, { set: (name, value) => session.set(name, value), ask: (p) => void session.ask(p, true) });
-    engine.message("ASK ANYTHING. THE ANSWER IS THIS ROOM.");
+    say = (text) => engine.message(text);
+    say("ASK ANYTHING. THE ANSWER IS THIS ROOM.");
     let shown = "";
     setInterval(() => {
       const at = hall?.look(), html = at ? `${at.how ? `<b>${escape(at.how)}</b> ` : ""}${escape(at.text)}` : "";

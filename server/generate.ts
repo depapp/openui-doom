@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { generateSystemPrompt } from "@openuidev/lang-core";
 import spec from "../src/openui/spec.json" with { type: "json" };
 import { EXAMPLES, INSTRUCTIONS, buildUserMessage, type GenerateRequest } from "../src/openui/prompt.js";
+import { askWith, liveContext, monidReady, research, type MonidEvent } from "./monid.js";
 
 const MAX_INTENT = 400;
 
@@ -28,8 +29,11 @@ export const systemPrompt = () =>
     instructions: INSTRUCTIONS,
   });
 
-/** Streams OpenUI Lang for one request as plain text. */
-export function generate(req: GenerateRequest, signal?: AbortSignal): ReadableStream<Uint8Array> {
+/** Marks a line of the stream as a Monid event instead of program text. */
+export const EVENT = "\u001e";
+
+/** Streams OpenUI Lang for one request as plain text, preceded by one EVENT line per live-data step. */
+export function generate(req: GenerateRequest, signal?: AbortSignal, live = false): ReadableStream<Uint8Array> {
   const apiKey = process.env.THESYS_API_KEY;
   const encoder = new TextEncoder();
   return new ReadableStream({
@@ -37,12 +41,15 @@ export function generate(req: GenerateRequest, signal?: AbortSignal): ReadableSt
       try {
         if (!apiKey) throw new Error("THESYS_API_KEY is not set on the server");
         const gateway = new OpenAI({ apiKey, baseURL: process.env.DOOM_BASE_URL ?? "https://api.thesys.dev/v1" });
+        const model = process.env.DOOM_MODEL ?? "google/gemini-3.6-flash-free";
+        const emit = (e: MonidEvent) => controller.enqueue(encoder.encode(`${EVENT}${JSON.stringify(e)}\n`));
+        const data = live ? await research(req.intent, askWith(gateway, model), emit, signal) : null;
         const completion = await gateway.chat.completions.create(
           {
-            model: process.env.DOOM_MODEL ?? "google/gemini-3.6-flash-free",
+            model,
             messages: [
               { role: "system", content: systemPrompt() },
-              { role: "user", content: buildUserMessage(req) },
+              { role: "user", content: data ? `${liveContext(data)}\n\n${buildUserMessage(req)}` : buildUserMessage(req) },
             ],
             stream: true,
           },
@@ -100,7 +107,9 @@ export async function handle(request: Request): Promise<Response> {
   }
   if (!process.env.THESYS_API_KEY) return new Response("The server has no Gateway key", { status: 503, headers: CORS });
   // Pull the first chunk before answering so upstream failures become a real status code.
-  const reader = generate(req, request.signal).getReader();
+  // Live data costs money, so it has its own, tighter limit; over it the answer comes from the model alone.
+  const live = monidReady() && allow(`monid:${clientIp(request)}`, Date.now(), Number(process.env.MONID_RATE_LIMIT ?? 4));
+  const reader = generate(req, request.signal, live).getReader();
   let first: ReadableStreamReadResult<Uint8Array>;
   try {
     first = await reader.read();

@@ -40,6 +40,29 @@ export function clean(text: string): string {
     .trim();
 }
 
+/** One step of the server's live-data run through Monid. */
+export interface MonidEvent { step: string; text: string; provider?: string; endpoint?: string; cost?: number; balance?: number }
+const EVENT = "\u001e";
+let onEvent: (e: MonidEvent) => void = () => {};
+export const onMonid = (listener: (e: MonidEvent) => void) => void (onEvent = listener);
+
+/** Splits complete event lines off the front of the stream; the rest is program text. */
+export function split(raw: string): { events: MonidEvent[]; text: string; pending: boolean } {
+  const events: MonidEvent[] = [];
+  let at = 0;
+  while (raw[at] === EVENT) {
+    const end = raw.indexOf("\n", at);
+    if (end < 0) return { events, text: "", pending: true };
+    try {
+      events.push(JSON.parse(raw.slice(at + 1, end)) as MonidEvent);
+    } catch {
+      // A malformed event is dropped.
+    }
+    at = end + 1;
+  }
+  return { events, text: raw.slice(at), pending: false };
+}
+
 export async function streamProgram(req: GenerateRequest, onText: (soFar: string) => void, signal: AbortSignal): Promise<string> {
   const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req), signal });
   if (!res.ok || !res.body) {
@@ -50,11 +73,16 @@ export async function streamProgram(req: GenerateRequest, onText: (soFar: string
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  let text = "";
+  let raw = "", seen = 0, text = "";
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
-    text += decoder.decode(value, { stream: true });
+    raw += decoder.decode(value, { stream: true });
+    const part = split(raw);
+    for (const e of part.events.slice(seen)) onEvent(e);
+    seen = part.events.length;
+    if (part.pending || !part.text) continue;
+    text = part.text;
     onText(clean(text));
   }
   return clean(text);
