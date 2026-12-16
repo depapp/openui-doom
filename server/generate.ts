@@ -1,7 +1,7 @@
-import OpenAI from "openai";
 import { generateSystemPrompt } from "@openuidev/lang-core";
 import spec from "../src/openui/spec.json" with { type: "json" };
 import { EXAMPLES, INSTRUCTIONS, buildUserMessage, type GenerateRequest } from "../src/openui/prompt.js";
+import { withModel } from "./models.js";
 import { askWith, liveContext, monidReady, research, type MonidEvent } from "./monid.js";
 
 const MAX_INTENT = 400;
@@ -41,14 +41,12 @@ export function generate(req: GenerateRequest, signal?: AbortSignal, permit?: ()
     async start(controller) {
       try {
         if (!apiKey) throw new Error("THESYS_API_KEY is not set on the server");
-        const gateway = new OpenAI({ apiKey, baseURL: process.env.DOOM_BASE_URL ?? "https://api.thesys.dev/v1" });
-        const model = process.env.DOOM_MODEL ?? "google/gemini-3.6-flash-free";
         const emit = (e: MonidEvent) => {
           started = true;
           controller.enqueue(encoder.encode(`${EVENT}${JSON.stringify(e)}\n`));
         };
-        const data = permit ? await research(req.intent, askWith(gateway, model), emit, signal, permit) : null;
-        const completion = await gateway.chat.completions.create(
+        const data = permit ? await research(req.intent, askWith(), emit, signal, permit) : null;
+        const completion = await withModel((client, model) => client.chat.completions.create(
           {
             model,
             messages: [
@@ -58,7 +56,7 @@ export function generate(req: GenerateRequest, signal?: AbortSignal, permit?: ()
             stream: true,
           },
           { signal },
-        );
+        ));
         for await (const chunk of completion) {
           const text = chunk.choices[0]?.delta?.content;
           if (!text) continue;
