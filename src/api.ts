@@ -79,7 +79,11 @@ export async function streamProgram(req: GenerateRequest, onText: (soFar: string
     if (done) break;
     raw += decoder.decode(value, { stream: true });
     const part = split(raw);
-    for (const e of part.events.slice(seen)) onEvent(e);
+    for (const e of part.events.slice(seen)) {
+      // The server reports a generation failure after its first event this way; see generate().
+      if (e.step === "fail") throw new Error(/credits|balance/i.test(e.text) ? "The server is out of model credits." : e.text.slice(0, 200));
+      onEvent(e);
+    }
     seen = part.events.length;
     if (part.pending || !part.text) continue;
     text = part.text;

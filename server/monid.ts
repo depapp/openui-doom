@@ -2,7 +2,7 @@ import type OpenAI from "openai";
 
 /** One step of the live-data run, streamed to the page ahead of the program. */
 export interface MonidEvent {
-  step: "discover" | "found" | "run" | "done" | "skip" | "error";
+  step: "discover" | "found" | "run" | "done" | "skip" | "error" | "fail";
   text: string;
   provider?: string;
   endpoint?: string;
