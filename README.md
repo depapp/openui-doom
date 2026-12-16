@@ -25,13 +25,28 @@ This is the real DOOM engine (Chocolate Doom compiled to WebAssembly) with [Free
 
 Every chart and number is an expression over the controls, so a shot recalculates the hall at once with no new request. Killing a `Demon`, or typing a line that starts with `+`, sends the current program and your values back and the model edits the level in place.
 
+## Live data through Monid
+
+Ask about the real world ("top Hacker News stories right now", "what is Reddit saying about DOOM", "bitcoin price today") and the level is built from data fetched that moment through [Monid](https://monid.ai/). No data source is hardcoded:
+
+1. The model decides whether the question needs current facts, and names the kind of tool it wants.
+2. The server searches Monid's catalog for it (`/v1/discover`) and reads the input schemas of the best matches (`/v1/inspect`).
+3. The model picks one tool and writes its input from the schema; the server runs it (`/v1/run`) with a cost cap. If the provider rejects the input, the model gets the error and one more try.
+4. The result is trimmed and handed to the model, which builds the hall from it: real items in the wall tables, real numbers as pillars, a barrel per item, and a monster that fetches more about the item you chose.
+
+Each step is streamed ahead of the program, so the panel beside the game and DOOM's own message line show which tool ran and what it cost.
+
+![A level built from live Hacker News data](docs/monid.png)
+
 ## Run it
 
 ```sh
 npm install
-THESYS_API_KEY=... npm run api    # the generation endpoint, port 8787
+THESYS_API_KEY=... MONID_API_KEY=... npm run api    # the generation endpoint, port 8787
 npm run dev                       # the page
 ```
+
+`MONID_API_KEY` is optional; without it every answer comes from the model alone. `MONID_MAX_COST` (default 0.005 USD) caps one tool call and `MONID_RATE_LIMIT` (default 4) caps live answers per visitor per minute.
 
 Without a key, `DOOM_FIXTURE=1 npm run api` streams three canned answers. `npm test` runs the unit tests.
 
@@ -62,6 +77,7 @@ question -> /api/generate -> OpenUI Lang stream
 
 - The hall has a fixed number of slots; what does not fit is listed under the game instead of built.
 - The engine is patched to draw at 960 by 600 (three times DOOM's 320 by 200) so wall text stays readable; very long labels still end in `..`, and the caption under the crosshair spells out the full text.
+- Live data is whatever one tool call returns, trimmed to about 5,000 characters; the model can misread it.
 - Desktop browsers with a keyboard only.
 
 ## Credits and licence

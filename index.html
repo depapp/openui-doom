@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>OpenUI runs DOOM</title>
-    <meta name="description" content="Ask anything. The answer is a DOOM level: shoot the option you want." />
+    <meta name="description" content="Ask anything. The answer is a DOOM level built from live data: shoot the option you want." />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -27,6 +27,8 @@
         <p id="keys"><b>Click the game</b> to play &middot; <b>W A S D</b> move &middot; <b>&larr; &rarr;</b> or mouse turn &middot; <b>Space</b> or click shoot &middot; <b>E</b> use &middot; <b>T</b> type a question</p>
       </section>
       <aside>
+        <h2>Monid live data <span id="spent"></span></h2>
+        <ul id="monid"><li>Ask about the real world and the agent finds a data tool on Monid, runs it and builds the level from the result.</li></ul>
         <h2>OpenUI Lang <span id="status"></span></h2>
         <pre id="source"></pre>
         <h2>The level right now</h2>

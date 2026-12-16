@@ -33,3 +33,5 @@ li.err { color: var(--red); }
 #lookbox { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 8 / 5; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; padding: 0 5% 18.5%; }
 #look { margin: 0; max-width: 100%; background: #0c100cd8; border: 2px solid var(--green); color: #f0f0e8; padding: 5px 12px; font-size: clamp(13px, 1.9vw, 19px); font-weight: bold; text-align: center; }
 #look b { color: var(--amber); text-transform: uppercase; margin-right: 6px; }
+#monid { margin-bottom: 14px; }
+#monid li.run b { color: var(--green); }

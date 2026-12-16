@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { generateSystemPrompt } from "@openuidev/lang-core";
 import spec from "../src/openui/spec.json" with { type: "json" };
 import { EXAMPLES, INSTRUCTIONS, buildUserMessage, type GenerateRequest } from "../src/openui/prompt.js";
+import { askWith, liveContext, monidReady, research, type MonidEvent } from "./monid.js";
 
 const MAX_INTENT = 400;
 
@@ -28,21 +29,31 @@ export const systemPrompt = () =>
     instructions: INSTRUCTIONS,
   });
 
-/** Streams OpenUI Lang for one request as plain text. */
-export function generate(req: GenerateRequest, signal?: AbortSignal): ReadableStream<Uint8Array> {
+/** Marks a line of the stream as a Monid event instead of program text. */
+export const EVENT = "\u001e";
+
+/** Streams OpenUI Lang for one request as plain text, preceded by one EVENT line per live-data step. */
+export function generate(req: GenerateRequest, signal?: AbortSignal, permit?: () => boolean): ReadableStream<Uint8Array> {
   const apiKey = process.env.THESYS_API_KEY;
   const encoder = new TextEncoder();
+  let started = false, wrote = false;
   return new ReadableStream({
     async start(controller) {
       try {
         if (!apiKey) throw new Error("THESYS_API_KEY is not set on the server");
         const gateway = new OpenAI({ apiKey, baseURL: process.env.DOOM_BASE_URL ?? "https://api.thesys.dev/v1" });
+        const model = process.env.DOOM_MODEL ?? "google/gemini-3.6-flash-free";
+        const emit = (e: MonidEvent) => {
+          started = true;
+          controller.enqueue(encoder.encode(`${EVENT}${JSON.stringify(e)}\n`));
+        };
+        const data = permit ? await research(req.intent, askWith(gateway, model), emit, signal, permit) : null;
         const completion = await gateway.chat.completions.create(
           {
-            model: process.env.DOOM_MODEL ?? "google/gemini-3.6-flash-free",
+            model,
             messages: [
               { role: "system", content: systemPrompt() },
-              { role: "user", content: buildUserMessage(req) },
+              { role: "user", content: data ? `${liveContext(data)}\n\n${buildUserMessage(req)}` : buildUserMessage(req) },
             ],
             stream: true,
           },
@@ -50,11 +61,16 @@ export function generate(req: GenerateRequest, signal?: AbortSignal): ReadableSt
         );
         for await (const chunk of completion) {
           const text = chunk.choices[0]?.delta?.content;
-          if (text) controller.enqueue(encoder.encode(text));
+          if (!text) continue;
+          wrote = true;
+          controller.enqueue(encoder.encode(text));
         }
         controller.close();
       } catch (e) {
-        controller.error(e);
+        // Once events are out the status is already 200, so a failure before any program text travels as an event.
+        if (!started || wrote || signal?.aborted) return controller.error(e);
+        controller.enqueue(encoder.encode(`${EVENT}${JSON.stringify({ step: "fail", text: e instanceof Error ? e.message : "Generation failed" })}\n`));
+        controller.close();
       }
     },
   });
@@ -100,7 +116,9 @@ export async function handle(request: Request): Promise<Response> {
   }
   if (!process.env.THESYS_API_KEY) return new Response("The server has no Gateway key", { status: 503, headers: CORS });
   // Pull the first chunk before answering so upstream failures become a real status code.
-  const reader = generate(req, request.signal).getReader();
+  // Live data costs money, so it has its own, tighter limit; over it the answer comes from the model alone.
+  const permit = () => allow(`monid:${clientIp(request)}`, Date.now(), Number(process.env.MONID_RATE_LIMIT ?? 4));
+  const reader = generate(req, request.signal, monidReady() ? permit : undefined).getReader();
   let first: ReadableStreamReadResult<Uint8Array>;
   try {
     first = await reader.read();

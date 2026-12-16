@@ -1,6 +1,7 @@
 import { createParser } from "@openuidev/lang-core";
 import { describe, expect, it } from "vitest";
-import { clean } from "../src/api";
+import { clean, split } from "../src/api";
+import { compact, firstObject, research } from "../server/monid";
 import { CAPACITY, PLATES, emptySeats, format, plan, plateValue, platesLit, stepCounter, type Slider } from "../src/hall";
 import { EXAMPLES, buildUserMessage } from "../src/openui/prompt";
 import { Session, type Snapshot, type Stream } from "../src/openui/runtime";
@@ -153,5 +154,34 @@ describe("level", () => {
   it("gives every moving sector and shootable line its own tag", () => {
     const tags = [...map.rects.map((r: { tag?: number }) => r.tag), ...map.walls.map((w: { tag?: number }) => w.tag)].filter(Boolean);
     expect(new Set(tags).size).toBe(tags.length);
+  });
+});
+
+describe("live data through Monid", () => {
+  it("splits event lines off the front of the stream", () => {
+    const e = { step: "run", text: "Running x /y" };
+    expect(split(`\u001e${JSON.stringify(e)}\nroot = Level("a", [])`)).toEqual({ events: [e], text: 'root = Level("a", [])', pending: false });
+    expect(split(`\u001e{"step":"ru`)).toEqual({ events: [], text: "", pending: true });
+    expect(split("root = 1").text).toBe("root = 1");
+  });
+  it("shrinks provider payloads to text the model can use", () => {
+    const out = compact({ posts: Array.from({ length: 20 }, (_, i) => ({ id: i, title: "t".repeat(400), thumbnail_url: "x", score: i, kids: [1], author: null })) }) as { posts: Record<string, unknown>[] };
+    expect(out.posts).toHaveLength(8);
+    expect(Object.keys(out.posts[1])).toEqual(["title", "score"]);
+    expect((out.posts[0].title as string).length).toBe(223);
+  });
+  it("reads the JSON object out of a model reply", () => {
+    expect(firstObject('```json\n{"live": true, "tool": "reddit search"}\n```')).toEqual({ live: true, tool: "reddit search" });
+    expect(firstObject("no")).toBeNull();
+  });
+  it("answers without Monid when the question needs no live facts", async () => {
+    const events: string[] = [];
+    expect(await research("pizza for 12", async () => '{"live": false}', (e) => events.push(e.step))).toBeNull();
+    expect(events).toEqual([]);
+  });
+  it("skips the lookup when the visitor is over the live-data limit", async () => {
+    const events: string[] = [];
+    expect(await research("bitcoin price", async () => '{"live": true, "tool": "crypto price"}', (e) => events.push(e.step), undefined, () => false)).toBeNull();
+    expect(events).toEqual(["skip"]);
   });
 });
