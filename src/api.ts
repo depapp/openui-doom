@@ -41,7 +41,7 @@ export function clean(text: string): string {
 }
 
 /** One step of the server's live-data run through Monid. */
-export interface MonidEvent { step: string; text: string; provider?: string; endpoint?: string; cost?: number; balance?: number }
+export interface MonidEvent { step: string; text: string; provider?: string; endpoint?: string; cost?: number }
 const EVENT = "\u001e";
 let onEvent: (e: MonidEvent) => void = () => {};
 export const onMonid = (listener: (e: MonidEvent) => void) => void (onEvent = listener);

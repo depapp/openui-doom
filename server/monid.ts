@@ -7,7 +7,6 @@ export interface MonidEvent {
   provider?: string;
   endpoint?: string;
   cost?: number;
-  balance?: number;
 }
 export interface Live { provider: string; endpoint: string; cost: number; data: string }
 type Emit = (e: MonidEvent) => void;
@@ -92,14 +91,19 @@ async function finish(run: Json, signal?: AbortSignal): Promise<Json> {
 
 /**
  * Decides whether the question needs live facts and, if so, finds a Monid tool for it, runs it and returns the data.
+ * Only tools Monid marks read-only are considered. permit() is asked once a paid lookup is certain.
  * Returns null when no live data is needed or none could be fetched; the answer then comes from the model alone.
  */
-export async function research(intent: string, ask: Ask, emit: Emit, signal?: AbortSignal): Promise<Live | null> {
+export async function research(intent: string, ask: Ask, emit: Emit, signal?: AbortSignal, permit: () => boolean = () => true): Promise<Live | null> {
   try {
     const plan = firstObject(await ask(PLAN, intent, signal));
     if (!plan?.live || typeof plan.tool !== "string") return null;
+    if (!permit()) {
+      emit({ step: "skip", text: "Live data limit reached; answering without it" });
+      return null;
+    }
     emit({ step: "discover", text: `Searching Monid for "${plan.tool}"` });
-    const found = await call("/discover", { query: plan.tool.slice(0, 80), limit: 8 }, signal);
+    const found = await call("/discover", { query: plan.tool.slice(0, 80), limit: 8, readonly: true }, signal);
     const results = ((found.json.results as Json[] | undefined) ?? []).filter((r) => usd(r.price) <= MAX_COST).slice(0, 4);
     if (!results.length) {
       emit({ step: "skip", text: found.status === 401 ? "Monid key rejected" : "No Monid tool found" });
@@ -124,17 +128,17 @@ export async function research(intent: string, ask: Ask, emit: Emit, signal?: Ab
       const provider = (run.providerResponse ?? {}) as { httpStatus?: number; error?: unknown };
       if (run.status === "COMPLETED" && (provider.httpStatus ?? 200) < 400 && run.output != null) {
         const data = JSON.stringify(compact(run.output)).slice(0, MAX_DATA);
-        if (data.length > 40) {
+        if (data.length > 2) {
           const micro = ((run.billing as Json | undefined)?.reportedCost as { value?: number } | undefined)?.value;
           const cost = typeof micro === "number" ? micro / 1e6 : tool.price;
-          const wallet = ((await call("/wallet/balance", undefined, signal).catch(() => null))?.json.balance as { value?: number } | undefined)?.value;
-          emit({ step: "done", text: `Live data from ${tool.provider}`, provider: tool.provider, endpoint: tool.endpoint, cost, balance: wallet });
+          emit({ step: "done", text: `Live data from ${tool.provider}`, provider: tool.provider, endpoint: tool.endpoint, cost });
           return { provider: tool.provider, endpoint: tool.endpoint, cost, data };
         }
       }
       const why = JSON.stringify(provider.error ?? run.message ?? run.reason ?? run.status ?? started.status).slice(0, 300);
       failure = `\n\nYour last choice, tool ${pick.tool} with input ${JSON.stringify(pick.input).slice(0, 400)}, failed: ${why}. Fix the input or choose another tool.`;
-      if (started.status === 402 || run.status === "BLOCKED") break;
+      // A run that is still going may yet be billed; starting another would pay twice.
+      if (started.status === 402 || run.status === "BLOCKED" || run.status === "RUNNING") break;
     }
     emit({ step: "skip", text: "Monid returned no data; answering without it" });
     return null;

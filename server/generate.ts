@@ -33,7 +33,7 @@ export const systemPrompt = () =>
 export const EVENT = "\u001e";
 
 /** Streams OpenUI Lang for one request as plain text, preceded by one EVENT line per live-data step. */
-export function generate(req: GenerateRequest, signal?: AbortSignal, live = false): ReadableStream<Uint8Array> {
+export function generate(req: GenerateRequest, signal?: AbortSignal, permit?: () => boolean): ReadableStream<Uint8Array> {
   const apiKey = process.env.THESYS_API_KEY;
   const encoder = new TextEncoder();
   return new ReadableStream({
@@ -43,7 +43,7 @@ export function generate(req: GenerateRequest, signal?: AbortSignal, live = fals
         const gateway = new OpenAI({ apiKey, baseURL: process.env.DOOM_BASE_URL ?? "https://api.thesys.dev/v1" });
         const model = process.env.DOOM_MODEL ?? "google/gemini-3.6-flash-free";
         const emit = (e: MonidEvent) => controller.enqueue(encoder.encode(`${EVENT}${JSON.stringify(e)}\n`));
-        const data = live ? await research(req.intent, askWith(gateway, model), emit, signal) : null;
+        const data = permit ? await research(req.intent, askWith(gateway, model), emit, signal, permit) : null;
         const completion = await gateway.chat.completions.create(
           {
             model,
@@ -108,8 +108,8 @@ export async function handle(request: Request): Promise<Response> {
   if (!process.env.THESYS_API_KEY) return new Response("The server has no Gateway key", { status: 503, headers: CORS });
   // Pull the first chunk before answering so upstream failures become a real status code.
   // Live data costs money, so it has its own, tighter limit; over it the answer comes from the model alone.
-  const live = monidReady() && allow(`monid:${clientIp(request)}`, Date.now(), Number(process.env.MONID_RATE_LIMIT ?? 4));
-  const reader = generate(req, request.signal, live).getReader();
+  const permit = () => allow(`monid:${clientIp(request)}`, Date.now(), Number(process.env.MONID_RATE_LIMIT ?? 4));
+  const reader = generate(req, request.signal, monidReady() ? permit : undefined).getReader();
   let first: ReadableStreamReadResult<Uint8Array>;
   try {
     first = await reader.read();

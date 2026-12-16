@@ -55,7 +55,7 @@ onMonid((e) => {
   $("monid").append(li);
   if (e.step === "done") {
     spent += e.cost ?? 0;
-    $("spent").textContent = `$${spent.toFixed(5)} spent${e.balance == null ? "" : `, $${e.balance.toFixed(2)} left`}`;
+    $("spent").textContent = `$${spent.toFixed(5)} spent`;
   }
   say((e.step === "done" ? `MONID: LIVE DATA FROM ${e.provider} FOR $${(e.cost ?? 0).toFixed(5)}` : `MONID: ${e.text}`).toUpperCase());
 });

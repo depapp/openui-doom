@@ -179,4 +179,9 @@ describe("live data through Monid", () => {
     expect(await research("pizza for 12", async () => '{"live": false}', (e) => events.push(e.step))).toBeNull();
     expect(events).toEqual([]);
   });
+  it("skips the lookup when the visitor is over the live-data limit", async () => {
+    const events: string[] = [];
+    expect(await research("bitcoin price", async () => '{"live": true, "tool": "crypto price"}', (e) => events.push(e.step), undefined, () => false)).toBeNull();
+    expect(events).toEqual(["skip"]);
+  });
 });
