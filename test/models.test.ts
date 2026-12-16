@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetQuota, withModel } from "../server/models";
 
-const quota = Object.assign(new Error("used today's free-model requests"), { status: 429 });
+const quota = Object.assign(new Error("You've used today's free-model requests. They reset at 00:00 UTC"), { status: 429 });
 
 describe("withModel", () => {
   beforeEach(() => {
@@ -33,6 +33,19 @@ describe("withModel", () => {
     expect(asked).toEqual(["google/gemini-3.6-flash-free", "spare", "spare"]);
     await withModel(call, noon + 13 * 3600_000);
     expect(asked.slice(3)).toEqual(["google/gemini-3.6-flash-free", "spare"]);
+  });
+
+  it("falls back for one request on a refusal that may clear sooner", async () => {
+    const asked: string[] = [];
+    const throttled = Object.assign(new Error("Rate limit exceeded"), { status: 429 });
+    const call = async (_c: unknown, model: string) => {
+      asked.push(model);
+      if (model !== "spare") throw throttled;
+      return model;
+    };
+    await withModel(call);
+    await withModel(call);
+    expect(asked).toEqual(["google/gemini-3.6-flash-free", "spare", "google/gemini-3.6-flash-free", "spare"]);
   });
 
   it("does not hide other failures behind the fallback", async () => {

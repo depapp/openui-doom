@@ -17,6 +17,9 @@ export const quotaError = (e: unknown) => {
   return status === 429 || status === 402;
 };
 
+/** Only the daily free quota is known to last until midnight UTC; a short throttle or empty credits may clear sooner. */
+const dailyQuota = (e: unknown) => /today's free-model requests/i.test(String((e as { message?: unknown } | null)?.message ?? ""));
+
 function routes(): { primary: Route; fallback: Route | null } {
   const primary = {
     client: new OpenAI({ apiKey: process.env.THESYS_API_KEY, baseURL: process.env.DOOM_BASE_URL ?? "https://api.thesys.dev/v1" }),
@@ -43,7 +46,7 @@ export async function withModel<T>(call: (client: OpenAI, model: string) => Prom
     return await call(primary.client, primary.model);
   } catch (e) {
     if (!fallback || !quotaError(e)) throw e;
-    exhaustedUntil = nextUtcMidnight(now);
+    if (dailyQuota(e)) exhaustedUntil = nextUtcMidnight(now);
     return call(fallback.client, fallback.model);
   }
 }
