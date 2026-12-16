@@ -35,3 +35,7 @@ li.err { color: var(--red); }
 #look b { color: var(--amber); text-transform: uppercase; margin-right: 6px; }
 #monid { margin-bottom: 14px; }
 #monid li.run b { color: var(--green); }
+#busy { position: absolute; left: 0; right: 0; top: 0; width: fit-content; max-width: 92%; box-sizing: border-box; margin: 9% auto 0; text-align: center; background: #0c0806e0; border: 2px solid var(--amber); color: var(--amber); padding: 6px 16px; font-weight: bold; letter-spacing: 2px; pointer-events: none; animation: pulse 1s ease-in-out infinite alternate; }
+#busy[hidden] { display: none; }
+@keyframes pulse { from { opacity: 0.55; } to { opacity: 1; } }
+button:disabled { background: #5a2a20; color: #b0a090; cursor: wait; }

@@ -38,10 +38,21 @@ function show(s: Snapshot) {
   source.textContent = s.source;
   source.scrollTop = source.scrollHeight;
   $("status").textContent = s.streaming ? "streaming..." : s.error ? "failed" : s.source ? "done" : "";
+  busy(s.streaming, s.source ? "BUILDING THE LEVEL..." : undefined);
   if (!hall) return;
   const frame = plan(s.root, seats);
   hall.apply(frame, s.streaming);
   legend(frame, s.error);
+}
+
+/** While an answer is on its way the form is locked, so one question is one request. */
+function busy(on: boolean, text?: string) {
+  const button = form.querySelector("button")!;
+  button.disabled = prompt.disabled = on;
+  button.textContent = on ? "WAIT" : "ASK";
+  const note = $("busy");
+  if (text || !on) note.textContent = text ?? "";
+  note.hidden = !on;
 }
 
 const session = new Session(streamProgram, show);
@@ -53,6 +64,7 @@ onMonid((e) => {
   li.className = e.step === "error" || e.step === "skip" ? "err" : e.step;
   li.innerHTML = e.step === "done" ? `<b>${escape(`${e.provider} ${e.endpoint}`)}</b> answered for $${(e.cost ?? 0).toFixed(5)}` : escape(e.text);
   $("monid").append(li);
+  if (e.step === "discover" || e.step === "run") busy(true, e.step === "run" ? `RUNNING ${e.provider} ON MONID...`.toUpperCase() : "SEARCHING MONID FOR A DATA TOOL...");
   if (e.step === "done") {
     spent += e.cost ?? 0;
     $("spent").textContent = `$${spent.toFixed(5)} spent`;
@@ -63,8 +75,9 @@ onMonid((e) => {
 function ask(text: string) {
   const change = text.startsWith("+");
   const intent = text.replace(/^\+\s*/, "").trim();
-  if (!intent) return;
+  if (!intent || prompt.disabled) return;
   $("monid").replaceChildren();
+  busy(true, "THINKING...");
   if (!change) seats = emptySeats();
   void session.ask(intent, change);
   canvas.focus();
@@ -72,6 +85,7 @@ function ask(text: string) {
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (prompt.disabled) return;
   ask(prompt.value);
   prompt.value = "";
 });
@@ -79,7 +93,10 @@ for (const p of PRESETS) {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = p;
-  b.onclick = () => ask(p);
+  b.onclick = () => {
+    prompt.value = p;
+    prompt.focus();
+  };
   $("presets").append(b);
 }
 // The engine reads keys from the canvas only, so a key still held when focus leaves would never be released.
@@ -101,7 +118,7 @@ prompt.addEventListener("keydown", (e) => { if (e.key === "Escape") canvas.focus
 boot(canvas)
   .then((engine) => {
     $("boot").hidden = true;
-    hall = new Hall(engine, { set: (name, value) => session.set(name, value), ask: (p) => void session.ask(p, true) });
+    hall = new Hall(engine, { set: (name, value) => session.set(name, value), ask: (p) => ask(`+${p}`) });
     say = (text) => engine.message(text);
     say("ASK ANYTHING. THE ANSWER IS THIS ROOM.");
     let shown = "";
