@@ -1,4 +1,4 @@
-import type OpenAI from "openai";
+import { withModel } from "./models.js";
 
 /** One step of the live-data run, streamed to the page ahead of the program. */
 export interface MonidEvent {
@@ -76,8 +76,8 @@ Include only the input sections the tool's schema has. Fill every required field
 
 export type Ask = (system: string, user: string, signal?: AbortSignal) => Promise<string>;
 
-export const askWith = (gateway: OpenAI, model: string): Ask => async (system, user, signal) => {
-  const res = await gateway.chat.completions.create({ model, messages: [{ role: "system", content: system }, { role: "user", content: user }] }, { signal });
+export const askWith = (): Ask => async (system, user, signal) => {
+  const res = await withModel((client, model) => client.chat.completions.create({ model, messages: [{ role: "system", content: system }, { role: "user", content: user }] }, { signal }));
   return res.choices[0]?.message?.content ?? "";
 };
 

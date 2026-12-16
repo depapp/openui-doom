@@ -46,6 +46,8 @@ THESYS_API_KEY=... MONID_API_KEY=... npm run api    # the generation endpoint, p
 npm run dev                       # the page
 ```
 
+The OpenUI Gateway's free models have a daily quota. Set `FALLBACK_API_KEY` to the key of any OpenAI-compatible provider and answers come from it once that quota is used up, until it resets at 00:00 UTC. `FALLBACK_BASE_URL` and `FALLBACK_MODEL` default to Nebius Token Factory and `deepseek-ai/DeepSeek-V4.1-Flash-1017-fast`.
+
 `MONID_API_KEY` is optional; without it every answer comes from the model alone. `MONID_MAX_COST` (default 0.005 USD) caps one tool call and `MONID_RATE_LIMIT` (default 4) caps live answers per visitor per minute.
 
 Without a key, `DOOM_FIXTURE=1 npm run api` streams three canned answers. `npm test` runs the unit tests.
